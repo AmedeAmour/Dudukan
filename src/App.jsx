@@ -73,7 +73,18 @@ const AppContent = () => {
       return false;
     }
 
-    const hasLegacyAccess = user?.user_metadata?.is_premium === true;
+    let freshUser = user;
+    try {
+      const { data: userResult } = await supabase.auth.getUser();
+      if (userResult?.user?.id === user.id) {
+        freshUser = userResult.user;
+      }
+    } catch {
+      freshUser = user;
+    }
+
+    const hasLegacyAccess = user?.user_metadata?.is_premium === true
+      || freshUser?.user_metadata?.is_premium === true;
     try {
       const { data, error } = await supabase.rpc('has_premium_access', { target_user_id: user.id });
       const hasAccess = (!error && data === true) || hasLegacyAccess;

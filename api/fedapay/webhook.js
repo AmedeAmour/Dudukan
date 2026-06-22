@@ -190,9 +190,6 @@ export default async function handler(req, res) {
     const amount = Number(transaction?.amount || plan.amount);
     const currency = normalizeCurrency(transaction?.currency);
     const isApproved = eventName === 'transaction.approved' || status === 'approved';
-    const isExpectedPlan = amount === plan.amount
-      && currency === plan.currency
-      && (metadata.plan_code === plan.code || isPaymentPageTransaction);
 
     if (!userId && isPaymentPageTransaction) {
       const email = extractEmail({ transaction, body });
@@ -203,6 +200,21 @@ export default async function handler(req, res) {
       return sendJson(res, 200, { received: true, ignored: 'missing_dudukan_user_id' });
     }
 
+    const { data: existingPurchase, error: purchaseLookupError } = await supabase
+      .from('premium_purchases')
+      .select('amount, currency, plan_code')
+      .eq('provider_transaction_id', transactionId)
+      .maybeSingle();
+
+    if (purchaseLookupError) throw purchaseLookupError;
+
+    const expectedAmount = Number(existingPurchase?.amount || plan.amount);
+    const expectedCurrency = normalizeCurrency(existingPurchase?.currency || plan.currency);
+    const expectedPlanCode = existingPurchase?.plan_code || metadata.plan_code || plan.code;
+    const isExpectedPlan = amount === expectedAmount
+      && currency === expectedCurrency
+      && (!metadata.plan_code || metadata.plan_code === expectedPlanCode || isPaymentPageTransaction);
+
     if (!isApproved || !isExpectedPlan) {
       await supabase.from('premium_purchases').upsert({
         user_id: userId,
@@ -212,7 +224,7 @@ export default async function handler(req, res) {
         amount,
         currency,
         status,
-        plan_code: metadata.plan_code || plan.code,
+        plan_code: expectedPlanCode,
         raw_event: body,
         updated_at: new Date().toISOString(),
       }, {
@@ -228,10 +240,10 @@ export default async function handler(req, res) {
       provider: 'fedapay',
       provider_transaction_id: transactionId,
       provider_reference: transaction?.reference || null,
-      amount: plan.amount,
-      currency: plan.currency,
+      amount: expectedAmount,
+      currency: expectedCurrency,
       status: 'approved',
-      plan_code: plan.code,
+      plan_code: expectedPlanCode,
       raw_event: body,
       approved_at: now,
       updated_at: now,

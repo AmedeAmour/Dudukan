@@ -159,7 +159,6 @@ export default async function handler(req, res) {
       .select('id')
       .eq('user_id', user.id)
       .eq('status', 'approved')
-      .eq('plan_code', plan.code)
       .maybeSingle();
 
     if (approvedError) throw approvedError;

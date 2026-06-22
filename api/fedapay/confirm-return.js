@@ -1,6 +1,6 @@
 import { createSupabaseAdmin, getUserFromRequest } from '../_utils/supabaseAdmin.js';
 import { sendJson } from '../_utils/http.js';
-import { DEFAULT_PLUS_PLAN, getPlusPlan } from '../_utils/plusPlan.js';
+import { DEFAULT_PLUS_PLAN } from '../_utils/plusPlan.js';
 
 const APP_CODE = 'dudukan';
 const MERCHANT_REFERENCE_PREFIX = 'DUDUKAN-';
@@ -129,14 +129,16 @@ export default async function handler(req, res) {
       return sendJson(res, 409, { confirmed: false, error: 'Transaction non liée à Dudukan.' });
     }
 
-    const plan = await getPlusPlan(supabase);
     const amount = Number(transaction?.amount || candidate.amount);
     const currency = normalizeCurrency(transaction?.currency || candidate.currency);
+    const expectedAmount = Number(candidate.amount || DEFAULT_PLUS_PLAN.amount);
+    const expectedCurrency = normalizeCurrency(candidate.currency || DEFAULT_PLUS_PLAN.currency);
+    const expectedPlanCode = candidate.plan_code || DEFAULT_PLUS_PLAN.code;
     const status = transaction?.status || 'pending';
     const isApproved = status === 'approved' || status === 'transferred';
-    const isExpectedPlan = amount === Number(plan.amount)
-      && currency === plan.currency
-      && (metadata.plan_code === plan.code || candidate.plan_code === plan.code);
+    const isExpectedPlan = amount === expectedAmount
+      && currency === expectedCurrency
+      && (!metadata.plan_code || metadata.plan_code === expectedPlanCode);
 
     if (!isApproved || !isExpectedPlan) {
       await supabase.from('premium_purchases').update({
@@ -157,9 +159,9 @@ export default async function handler(req, res) {
     const now = new Date().toISOString();
     const { error: updateError } = await supabase.from('premium_purchases').update({
       status: 'approved',
-      amount: plan.amount,
-      currency: plan.currency,
-      plan_code: plan.code,
+      amount: expectedAmount,
+      currency: expectedCurrency,
+      plan_code: expectedPlanCode,
       provider_reference: transaction?.reference || candidate.provider_reference || null,
       raw_event: payload,
       approved_at: now,
