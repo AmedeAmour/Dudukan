@@ -186,7 +186,7 @@ export default async function handler(req, res) {
           await webpush.sendNotification(
             { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
             JSON.stringify({ title: message.title, body: message.body, url: message.url || '/?from=reminder' }),
-            { TTL: 6 * 60 * 60 },
+            { TTL: 6 * 60 * 60, urgency: 'high' },
           );
           stats.sent += 1;
           await supabase.from('push_subscriptions').update({ last_sent_at: new Date().toISOString() }).eq('id', sub.id);

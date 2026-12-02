@@ -62,7 +62,7 @@ export default async function handler(req, res) {
       await webpush.sendNotification(
         { endpoint, keys: { p256dh, auth } },
         JSON.stringify({ title: 'Rappels activés', body: 'Vous recevrez vos rappels Dudukan ici, même application fermée.', url: '/' }),
-        { TTL: 600 },
+        { TTL: 600, urgency: 'high' },
       );
     }
 
