@@ -1,5 +1,5 @@
 import { createSupabaseAdmin, getUserFromRequest } from '../_utils/supabaseAdmin.js';
-import { readJsonBody, sendJson } from '../_utils/http.js';
+import { enforceRateLimit, readJsonBody, sendJson, HttpError } from '../_utils/http.js';
 import { getPlusPlan } from '../_utils/plusPlan.js';
 
 const APP_CODE = 'dudukan';
@@ -24,6 +24,29 @@ const PAYMENT_METHOD_LABELS = {
   card: 'Carte bancaire',
 };
 
+class FedaPayApiError extends Error {
+  constructor(message, status, payload) {
+    super(message);
+    this.name = 'FedaPayApiError';
+    this.status = status;
+    this.payload = payload;
+  }
+}
+
+const getFedaPayErrorMessage = (payload) => {
+  if (!payload || typeof payload !== 'object') return '';
+  const nestedMessages = [
+    payload.message,
+    payload.error,
+    payload?.errors?.amount,
+    payload?.errors?.currency,
+    payload?.errors?.customer,
+  ].flat().filter(Boolean);
+
+  const message = nestedMessages.find((value) => typeof value === 'string' && value.trim());
+  return message ? message.trim() : '';
+};
+
 const getFedaPayBaseUrl = () => {
   return getFedaPayEnvironment() === 'live' ? 'https://api.fedapay.com/v1' : 'https://sandbox-api.fedapay.com/v1';
 };
@@ -44,8 +67,50 @@ const getFedaPaySecretKey = () => {
   return cleanEnvValue(key);
 };
 
+const getUrlOrigin = (value) => {
+  try {
+    return value ? new URL(value).origin : null;
+  } catch {
+    return null;
+  }
+};
+
+const getAllowedOrigins = (req) => {
+  const values = [
+    process.env.APP_URL,
+    getUrlOrigin(process.env.FEDAPAY_RETURN_URL),
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null,
+    ...(process.env.ALLOWED_APP_ORIGINS || '').split(','),
+  ]
+    .map(cleanEnvValue)
+    .filter(Boolean);
+
+  if (process.env.NODE_ENV !== 'production') {
+    values.push(`http://${req.headers.host}`, `https://${req.headers.host}`);
+  }
+
+  return new Set(values);
+};
+
+const getTrustedOrigin = (req) => {
+  const allowedOrigins = getAllowedOrigins(req);
+  const requestOrigin = cleanEnvValue(req.headers.origin);
+  if (requestOrigin && allowedOrigins.has(requestOrigin)) return requestOrigin;
+
+  const appUrl = cleanEnvValue(process.env.APP_URL);
+  if (appUrl) return new URL(appUrl).origin;
+
+  const vercelUrl = cleanEnvValue(process.env.VERCEL_URL);
+  if (vercelUrl) return `https://${vercelUrl}`;
+
+  const host = cleanEnvValue(req.headers.host);
+  if (host && process.env.NODE_ENV !== 'production') return `http://${host}`;
+
+  throw new Error('Missing trusted app origin.');
+};
+
 const buildReturnUrl = (req) => {
-  const origin = req.headers.origin || process.env.APP_URL || `https://${req.headers.host}`;
+  const origin = getTrustedOrigin(req);
   if (process.env.VERCEL_ENV === 'preview') {
     return `${origin}/?payment=pending`;
   }
@@ -97,7 +162,7 @@ const fedapayRequest = async (path, options = {}) => {
 
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(payload?.message || payload?.error || 'FedaPay request failed.');
+    throw new FedaPayApiError(getFedaPayErrorMessage(payload) || 'FedaPay request failed.', response.status, payload);
   }
 
   return payload;
@@ -131,6 +196,12 @@ export default async function handler(req, res) {
     return sendJson(res, 405, { error: 'Method not allowed.' });
   }
 
+  if (!enforceRateLimit(req, res, {
+    key: `checkout:${req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'}`,
+    limit: 10,
+    windowMs: 60_000,
+  })) return;
+
   try {
     const supabase = createSupabaseAdmin();
     const plan = await getPlusPlan(supabase);
@@ -147,7 +218,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const { body } = await readJsonBody(req);
+    const { body } = await readJsonBody(req, { maxBytes: 16 * 1024 });
     const returnUrl = buildReturnUrl(req);
     const fullName = user.user_metadata?.full_name || user.email || '';
     const { firstname, lastname } = splitName(fullName);
@@ -232,23 +303,31 @@ export default async function handler(req, res) {
     });
   } catch (error) {
     console.error('FedaPay checkout error:', error);
+    if (error instanceof HttpError) {
+      return sendJson(res, error.statusCode, { error: error.message, code: error.code });
+    }
     const isFedapayConfigurationError = /Missing FedaPay .* secret key|Missing FEDAPAY_SECRET_KEY/.test(error.message || '');
-    const isSupabaseConfigurationError = /Missing Supabase server environment variables/.test(error.message || '');
+    const isSupabaseConfigurationError = /Missing Supabase server environment variables|Missing trusted app origin/.test(error.message || '');
     const isFedapayAuthenticationError = /authentification|authentication|unauthorized|invalid api/i.test(error.message || '');
+    const isFedapayValidationError = error.name === 'FedaPayApiError' && error.status >= 400 && error.status < 500;
     const isConfigurationError = isFedapayConfigurationError || isSupabaseConfigurationError;
 
-    return sendJson(res, isConfigurationError || isFedapayAuthenticationError ? 503 : 500, {
+    return sendJson(res, isConfigurationError || isFedapayAuthenticationError ? 503 : isFedapayValidationError ? 422 : 500, {
       error: isFedapayAuthenticationError
         ? "La cle FedaPay du serveur n'est pas acceptee. Verifiez la cle secrete et l'environnement FedaPay dans Vercel."
         : isConfigurationError
           ? "Le paiement est presque pret, mais la configuration serveur n'est pas encore complete."
-          : "Impossible d'initialiser le paiement. Veuillez reessayer dans un instant.",
+          : isFedapayValidationError
+            ? `FedaPay a refuse la creation du paiement: ${error.message}`
+            : "Impossible d'initialiser le paiement. Veuillez reessayer dans un instant.",
       code: isFedapayAuthenticationError
         ? 'FEDAPAY_AUTHENTICATION_ERROR'
         : isSupabaseConfigurationError
           ? 'MISSING_SUPABASE_SERVICE_ROLE_KEY'
           : isFedapayConfigurationError
             ? 'MISSING_FEDAPAY_SECRET_KEY'
+            : isFedapayValidationError
+              ? 'FEDAPAY_VALIDATION_ERROR'
             : 'CHECKOUT_ERROR',
     });
   }

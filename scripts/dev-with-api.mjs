@@ -34,7 +34,7 @@ if (mode !== 'development') {
   }
 }
 
-const port = Number(process.env.DEV_PORT || 5173);
+const port = Number(process.env.DEV_PORT || 5174);
 const vite = await createViteServer({
   mode,
   server: { middlewareMode: true },
@@ -50,11 +50,16 @@ const sendError = (res, statusCode, message) => {
 const parseQuery = (url) => Object.fromEntries(new URL(url, `http://localhost:${port}`).searchParams.entries());
 
 const apiRoutes = {
-  '/api/admin/diagnose': '../api/admin/diagnose.js',
-  '/api/admin/repair-savings-category': '../api/admin/repair-savings-category.js',
-  '/api/admin/sync-savings': '../api/admin/sync-savings.js',
-  '/api/admin/grant-plus': '../api/admin/grant-plus.js',
-  '/api/admin/app-settings': '../api/admin/app-settings.js',
+  '/api/admin/diagnose': '../server/admin/diagnose.js',
+  '/api/admin/repair-savings-category': '../server/admin/repair-savings-category.js',
+  '/api/admin/sync-savings': '../server/admin/sync-savings.js',
+  '/api/admin/grant-plus': '../server/admin/grant-plus.js',
+  '/api/admin/revoke-plus': '../server/admin/revoke-plus.js',
+  '/api/admin/delete-user': '../server/admin/delete-user.js',
+  '/api/admin/app-settings': '../server/admin/app-settings.js',
+  '/api/admin/stats': '../server/admin/stats.js',
+  '/api/admin/account-access': '../server/admin/account-access.js',
+  '/api/activity/open': '../api/activity/open.js',
   '/api/fedapay/create-checkout': '../api/fedapay/create-checkout.js',
   '/api/fedapay/confirm-return': '../api/fedapay/confirm-return.js',
   '/api/fedapay/webhook': '../api/fedapay/webhook.js',

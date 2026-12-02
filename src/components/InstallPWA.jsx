@@ -1,168 +1,245 @@
-import React, { useState, useEffect } from 'react';
-import { Download, X, Share, PlusSquare } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import { Download, PlusSquare, Share, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 
-const InstallPWA = () => {
-  const [showPrompt, setShowPrompt] = useState(false);
+const isStandaloneApp = () => (
+  window.matchMedia('(display-mode: standalone)').matches
+  || window.navigator.standalone
+  || document.referrer.includes('android-app://')
+);
+
+const getDeviceType = () => {
+  const userAgent = window.navigator.userAgent.toLowerCase();
+  if (/iphone|ipad|ipod/.test(userAgent)) return 'ios';
+  if (/android/.test(userAgent)) return 'android';
+  return 'desktop';
+};
+
+const InstallPWA = ({ placement = 'auth' }) => {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
-  const [isIOS, setIsIOS] = useState(false);
-  const [isStandalone, setIsStandalone] = useState(false);
+  const [deviceType, setDeviceType] = useState('desktop');
+  const [installed, setInstalled] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const isDashboard = placement === 'dashboard';
 
   useEffect(() => {
-    // Detect if already installed
-    const isStandaloneMode = window.matchMedia('(display-mode: standalone)').matches 
-      || window.navigator.standalone 
-      || document.referrer.includes('android-app://');
-    
-    setIsStandalone(isStandaloneMode);
+    setDeviceType(getDeviceType());
+    setInstalled(isStandaloneApp());
 
-    // Detect OS and Mobile
-    const userAgent = window.navigator.userAgent.toLowerCase();
-    const isMobileDevice = /iphone|ipad|ipod|android|blackberry|mini|windows\sce|palm/i.test(userAgent);
-    const isIOSDevice = /iphone|ipad|ipod/.test(userAgent);
-    setIsIOS(isIOSDevice);
+    const handleBeforeInstallPrompt = (event) => {
+      event.preventDefault();
+      setDeferredPrompt(event);
+    };
 
-    if (isMobileDevice && !isStandaloneMode) {
-      // Afficher systématiquement pour les mobiles non installés
-      const timer = setTimeout(() => setShowPrompt(true), 1500);
+    const handleInstalled = () => {
+      setInstalled(true);
+      setDeferredPrompt(null);
+      setShowHelp(false);
+    };
 
-      const handleBeforeInstallPrompt = (e) => {
-        e.preventDefault();
-        setDeferredPrompt(e);
-      };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleInstalled);
 
-      window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-
-      return () => {
-        clearTimeout(timer);
-        window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-      };
-    }
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleInstalled);
+    };
   }, []);
 
   const handleInstall = async () => {
-    if (!deferredPrompt) return;
-    
+    if (!deferredPrompt) {
+      setShowHelp(true);
+      return;
+    }
+
     deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
-    
     if (outcome === 'accepted') {
-      setShowPrompt(false);
+      setInstalled(true);
+      setDismissed(true);
+      setShowHelp(false);
+    } else {
+      setShowHelp(true);
     }
     setDeferredPrompt(null);
   };
 
-  if (isStandalone || !showPrompt) return null;
+  if (installed || dismissed) return null;
 
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ y: -100, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        exit={{ y: -100, opacity: 0 }}
-        style={{
-          position: 'fixed',
-          top: '20px',
-          left: '20px',
-          right: '20px',
-          zIndex: 9999,
-          background: 'rgba(255, 255, 255, 0.95)',
-          backdropFilter: 'blur(10px)',
-          borderRadius: '20px',
-          padding: '16px',
-          boxShadow: '0 10px 30px rgba(0,0,0,0.15)',
-          border: '1px solid rgba(255, 255, 255, 0.5)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px'
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-            <div style={{ 
-              width: '48px', 
-              height: '48px', 
-              background: 'var(--navy)', 
-              borderRadius: '12px', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center',
-              boxShadow: '0 4px 10px rgba(26, 43, 72, 0.2)'
-            }}>
-              <img src="/favicon.svg" alt="App Icon" style={{ width: '32px', height: '32px' }} />
-            </div>
-            <div>
-              <h4 style={{ fontSize: '16px', fontWeight: '700', color: 'var(--navy)', margin: 0 }}>Installez Dudukan</h4>
-              <p style={{ fontSize: '13px', color: 'var(--text-light)', margin: 0 }}>L'application doit être installée pour continuer</p>
-            </div>
-          </div>
+    <div
+      className={isDashboard ? 'card fade-in' : undefined}
+      style={{
+        marginTop: isDashboard ? '12px' : '18px',
+        marginBottom: isDashboard ? '12px' : undefined,
+        padding: isDashboard ? '10px 12px' : '9px 11px',
+        borderRadius: isDashboard ? '16px' : '14px',
+        background: 'rgba(255, 255, 255, 0.96)',
+        border: '1px solid rgba(26, 43, 72, 0.1)',
+        boxShadow: isDashboard ? 'var(--shadow-soft)' : '0 10px 28px rgba(26, 43, 72, 0.12)',
+      }}
+    >
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: '34px minmax(0, 1fr) auto 28px',
+        alignItems: 'center',
+        gap: '10px',
+      }}>
+        <img
+          src="/logo.png"
+          alt="Dudukan"
+          style={{
+            width: '34px',
+            height: '34px',
+            objectFit: 'contain',
+            display: 'block',
+          }}
+        />
+
+        <div style={{ minWidth: 0 }}>
+          <strong style={{
+            display: 'block',
+            color: 'var(--navy)',
+            fontSize: '12px',
+            fontWeight: 900,
+            lineHeight: 1.15,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}>
+            Installer Dudukan
+          </strong>
+          <span style={{
+            display: 'block',
+            color: 'var(--text-light)',
+            fontSize: '10.5px',
+            lineHeight: 1.2,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            marginTop: '2px',
+          }}>
+            Acces rapide sur cet appareil
+          </span>
         </div>
 
-        {isIOS ? (
-          <div style={{ 
-            background: 'var(--accent-blue-light)', 
-            padding: '12px', 
-            borderRadius: '12px',
-            fontSize: '13px',
-            color: 'var(--navy)',
-            lineHeight: '1.5'
-          }}>
-            <p style={{ margin: '0 0 8px 0', fontWeight: '500' }}>Pour installer sur votre iPhone :</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <div style={{ background: 'white', padding: '4px', borderRadius: '4px' }}><Share size={14} /></div>
-                <span>Appuyez sur le bouton <strong>Partager</strong> en bas</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <div style={{ background: 'white', padding: '4px', borderRadius: '4px' }}><PlusSquare size={14} /></div>
-                <span>Puis sur <strong>Sur l'écran d'accueil</strong></span>
-              </div>
-            </div>
-          </div>
-        ) : deferredPrompt ? (
-          <button 
-            onClick={handleInstall}
-            style={{ 
-              background: 'var(--navy)', 
-              color: 'white', 
-              border: 'none', 
-              padding: '12px', 
-              borderRadius: '12px', 
-              fontWeight: '600', 
-              fontSize: '14px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              cursor: 'pointer'
-            }}
+        <button
+          type="button"
+          onClick={handleInstall}
+          style={{
+            minWidth: '70px',
+            height: '34px',
+            border: 'none',
+            borderRadius: '999px',
+            background: '#04764b',
+            color: 'white',
+            fontSize: '11px',
+            fontWeight: 900,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '5px',
+            cursor: 'pointer',
+            padding: '0 10px',
+          }}
+        >
+          <Download size={13} /> Installer
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setDismissed(true)}
+          aria-label="Fermer le message d'installation"
+          style={{
+            width: '28px',
+            height: '28px',
+            border: 'none',
+            borderRadius: '50%',
+            background: 'transparent',
+            color: 'var(--text-light)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            padding: 0,
+          }}
+        >
+          <X size={15} />
+        </button>
+      </div>
+
+      <AnimatePresence>
+        {showHelp && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            style={{ overflow: 'hidden' }}
           >
-            <Download size={18} /> Installer l'application
-          </button>
-        ) : (
-          <div style={{ 
-            background: 'var(--accent-blue-light)', 
-            padding: '12px', 
-            borderRadius: '12px',
-            fontSize: '13px',
-            color: 'var(--navy)',
-            lineHeight: '1.5'
-          }}>
-            <p style={{ margin: '0 0 8px 0', fontWeight: '500' }}>Pour installer sur Android :</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <div style={{ background: 'white', padding: '4px', borderRadius: '4px', fontWeight: 'bold' }}>&#8942;</div>
-                <span>Appuyez sur les <strong>3 points</strong> en haut à droite</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <div style={{ background: 'white', padding: '4px', borderRadius: '4px' }}><Download size={14} /></div>
-                <span>Puis sur <strong>Installer l'application</strong></span>
-              </div>
+            <div style={{
+              marginTop: '10px',
+              padding: '10px 12px',
+              borderRadius: '12px',
+              background: 'rgba(4, 118, 75, 0.08)',
+              color: 'var(--navy)',
+              fontSize: '12px',
+              lineHeight: 1.45,
+              position: 'relative',
+            }}>
+              <button
+                type="button"
+                onClick={() => setShowHelp(false)}
+                aria-label="Fermer l'aide d'installation"
+                style={{
+                  position: 'absolute',
+                  top: '7px',
+                  right: '7px',
+                  width: '24px',
+                  height: '24px',
+                  border: 'none',
+                  borderRadius: '50%',
+                  background: 'rgba(26, 43, 72, 0.08)',
+                  color: 'var(--navy)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  padding: 0,
+                }}
+              >
+                <X size={13} />
+              </button>
+
+              {deviceType === 'ios' ? (
+                <>
+                  <strong style={{ display: 'block', marginRight: '28px', marginBottom: '7px' }}>
+                    Sur iPhone ou iPad
+                  </strong>
+                  <div style={{ display: 'grid', gap: '6px' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                      <Share size={15} /> Touchez Partager dans Safari.
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                      <PlusSquare size={15} /> Choisissez Sur l'ecran d'accueil.
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <strong style={{ display: 'block', marginRight: '28px', marginBottom: '5px' }}>
+                    Installation manuelle
+                  </strong>
+                  <p style={{ margin: 0 }}>
+                    Si le bouton natif ne s'affiche pas, ouvrez le menu du navigateur puis choisissez Installer l'application ou Ajouter a l'ecran d'accueil.
+                  </p>
+                </>
+              )}
             </div>
-          </div>
+          </motion.div>
         )}
-      </motion.div>
-    </AnimatePresence>
+      </AnimatePresence>
+    </div>
   );
 };
 

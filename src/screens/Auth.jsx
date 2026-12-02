@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { supabase } from '../supabaseClient';
 import { Mail, Lock, User, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'framer-motion';
+import InstallPWA from '../components/InstallPWA';
 
 const Auth = () => {
   const [loading, setLoading] = useState(false);
@@ -46,7 +47,7 @@ const Auth = () => {
   };
 
   return (
-    <div className="app-container" style={{ padding: '40px 24px', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '100vh' }}>
+    <div className="app-container pre-home-screen" style={{ padding: '40px 20px', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '100vh' }}>
       <motion.div 
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -168,6 +169,8 @@ const Auth = () => {
             {isLogin ? "S'inscrire" : "Se connecter"}
           </button>
         </p>
+
+        <InstallPWA />
       </motion.div>
     </div>
   );

@@ -9,20 +9,26 @@ const Expenses = () => {
   const [amount, setAmount] = useState('');
   const [categoryId, setCategoryId] = useState('food');
   const [note, setNote] = useState('');
+  const todayInput = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const [date, setDate] = useState(todayInput);
   const [showSuccess, setShowSuccess] = useState(false);
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!amount) return;
+    if (!amount || parseFloat(amount) <= 0) return;
 
     if (type === 'expense') {
-      addExpense({ amount: parseFloat(amount), categoryId, note });
+      addExpense({ amount: parseFloat(amount), categoryId, note, date });
     } else {
-      addIncome({ amount: parseFloat(amount), note });
+      addIncome({ amount: parseFloat(amount), note, date });
     }
 
     setAmount('');
     setNote('');
+    setDate(todayInput());
     setShowSuccess(true);
     setTimeout(() => setShowSuccess(false), 2000);
   };
@@ -85,8 +91,10 @@ const Expenses = () => {
           <div style={{ marginBottom: '20px' }}>
             <label className="label">Montant ({currency.code})</label>
             <input 
-              type="number" 
-              placeholder="0" 
+              type="number"
+              inputMode="numeric"
+              min="1"
+              placeholder="0"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               required
@@ -115,6 +123,20 @@ const Expenses = () => {
               </select>
             </div>
           )}
+
+          <div style={{ marginBottom: '20px' }}>
+            <label className="label" htmlFor="expense-date">Date</label>
+            <input
+              id="expense-date"
+              type="date"
+              value={date}
+              max={todayInput()}
+              onChange={(e) => setDate(e.target.value || todayInput())}
+            />
+            <p style={{ color: 'var(--text-light)', fontSize: '12px', marginTop: '6px' }}>
+              Vous avez oublié de noter une dépense ? Choisissez le bon jour.
+            </p>
+          </div>
 
           <div style={{ marginBottom: '24px' }}>
             <label className="label">Note (Optionnel)</label>

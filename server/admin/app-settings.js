@@ -1,7 +1,7 @@
-import { createSupabaseAdmin } from '../_utils/supabaseAdmin.js';
-import { requireAdmin, writeAdminAudit } from '../_utils/adminAuth.js';
-import { readJsonBody, sendJson } from '../_utils/http.js';
-import { normalizePlusPlan } from '../_utils/plusPlan.js';
+import { createSupabaseAdmin } from '../../api/_utils/supabaseAdmin.js';
+import { requireAdmin, writeAdminAudit } from '../../api/_utils/adminAuth.js';
+import { HttpError, readJsonBody, sendJson } from '../../api/_utils/http.js';
+import { normalizePlusPlan } from '../../api/_utils/plusPlan.js';
 
 export default async function handler(req, res) {
   try {
@@ -24,7 +24,7 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'POST') {
-      const { body } = await readJsonBody(req);
+      const { body } = await readJsonBody(req, { maxBytes: 32 * 1024 });
       const plusPlan = normalizePlusPlan(body.plusPlan || body);
 
       const { error } = await supabase
@@ -51,6 +51,10 @@ export default async function handler(req, res) {
 
     return sendJson(res, 405, { error: 'Methode non autorisee.' });
   } catch (error) {
-    return sendJson(res, 500, { error: error.message || 'Erreur parametres admin.' });
+    console.error('Admin settings error:', error);
+    if (error instanceof HttpError) {
+      return sendJson(res, error.statusCode, { error: error.message, code: error.code });
+    }
+    return sendJson(res, 500, { error: 'Erreur parametres admin.' });
   }
 }

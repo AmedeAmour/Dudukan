@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { createSupabaseAdmin } from '../_utils/supabaseAdmin.js';
-import { readJsonBody, sendJson } from '../_utils/http.js';
+import { enforceRateLimit, readJsonBody, sendJson, HttpError } from '../_utils/http.js';
 import { DEFAULT_PLUS_PLAN, getPlusPlan } from '../_utils/plusPlan.js';
 
 const APP_CODE = 'dudukan';
@@ -154,8 +154,14 @@ export default async function handler(req, res) {
     return sendJson(res, 405, { error: 'Method not allowed.' });
   }
 
+  if (!enforceRateLimit(req, res, {
+    key: `fedapay-webhook:${req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'}`,
+    limit: 120,
+    windowMs: 60_000,
+  })) return;
+
   try {
-    const { rawBody, body } = await readJsonBody(req);
+    const { rawBody, body } = await readJsonBody(req, { maxBytes: 256 * 1024 });
     const signature = req.headers['x-fedapay-signature'];
     const signatureCheck = verifySignature(rawBody, signature);
 
@@ -253,13 +259,24 @@ export default async function handler(req, res) {
 
     if (error) throw error;
 
+    const { data: authUserResult } = await supabase.auth.admin.getUserById(userId);
     await supabase.auth.admin.updateUserById(userId, {
-      user_metadata: { is_premium: true },
+      user_metadata: {
+        ...(authUserResult?.user?.user_metadata || {}),
+        is_premium: true,
+      },
+      app_metadata: {
+        ...(authUserResult?.user?.app_metadata || {}),
+        is_premium: true,
+      },
     });
 
     return sendJson(res, 200, { received: true, premiumActivated: true });
   } catch (error) {
     console.error('FedaPay webhook error:', error);
+    if (error instanceof HttpError) {
+      return sendJson(res, error.statusCode, { error: error.message, code: error.code });
+    }
     return sendJson(res, 500, { error: 'Webhook processing failed.' });
   }
 }

@@ -324,6 +324,16 @@ input[type=number] {
     padding-right: clamp(16px, 4.8vw, 20px) !important;
   }
 
+  .app-container.pre-home-screen {
+    padding-left: 20px !important;
+    padding-right: 20px !important;
+  }
+
+  .app-container.pre-home-screen > div {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
   .payment-screen > div {
     padding-left: 0 !important;
     padding-right: 0 !important;
@@ -976,6 +986,10 @@ input[type=number] {
     padding-bottom: calc(92px + env(safe-area-inset-bottom));
   }
 
+  .app-container.pre-home-screen {
+    padding: 18px 12px 32px !important;
+  }
+
   .app-container > .free-screen {
     padding-left: 12px !important;
     padding-right: 12px !important;
@@ -1329,6 +1343,10 @@ input[type=number] {
 }
 
 @media (min-width: 361px) and (max-width: 400px) {
+  .app-container.pre-home-screen {
+    padding: 24px 18px 36px !important;
+  }
+
   .app-container > .free-screen {
     padding-left: 18px !important;
     padding-right: 18px !important;

@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useFinance } from '../context/FinanceContext';
-import { Wallet, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Wallet, ArrowRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const Onboarding = () => {
@@ -28,15 +28,8 @@ const Onboarding = () => {
     { code: 'USD', locale: 'en-US', name: 'Dollar ($)' },
   ];
 
-  const handleStart = () => {
-    if (inputValue && parseFloat(inputValue) > 0) {
-      setSalary(parseFloat(inputValue));
-      setOnboarded(true);
-    }
-  };
-
   return (
-    <div className="app-container" style={{ padding: '40px 24px', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '100vh' }}>
+    <div className="app-container pre-home-screen" style={{ padding: '40px 20px', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '100vh' }}>
       {step === 1 && (
         <motion.div 
           initial={{ opacity: 0, y: 20 }}

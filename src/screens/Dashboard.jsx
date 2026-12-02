@@ -1,23 +1,26 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { useAuth } from '../context/AuthContext';
 import { 
-  TrendingUp, TrendingDown, Calendar, AlertCircle, ArrowUpRight, Plus, Minus, 
-  Settings as SettingsIcon, Bell, BellOff, Utensils, Car, Home, CreditCard, 
+  TrendingUp, TrendingDown, AlertCircle,
+  Settings as SettingsIcon, Bell, Utensils, Car, Home, CreditCard,
   PiggyBank, User, Info 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { NotificationService } from '../NotificationService';
+import InstallPWA from '../components/InstallPWA';
+import TransactionEditModal from '../components/TransactionEditModal';
 
 const Dashboard = ({ setActiveTab }) => {
-  const { salary, totalIncome, balance, totalExpenses, resteAVivre, daysRemaining, expenses, allTransactions, formatCurrency, savings, categories, getFinancialHealth } = useFinance();
+  const { salary, totalIncome, balance, totalExpenses, resteAVivre, daysRemaining, expenses, allTransactions, formatCurrency, categories, getFinancialHealth } = useFinance();
   const { user } = useAuth();
   const firstName = user?.user_metadata?.full_name?.split(' ')[0] || '';
   const [showAll, setShowAll] = useState(false);
+  const [editingTx, setEditingTx] = useState(null);
   const [notifPermission, setNotifPermission] = useState(() => {
     try {
       return typeof Notification !== 'undefined' ? Notification.permission : 'denied';
-    } catch (e) {
+    } catch {
       return 'denied';
     }
   });
@@ -33,7 +36,7 @@ const Dashboard = ({ setActiveTab }) => {
       } else {
         alert("Les notifications semblent bloquées. Pour les activer, cliquez sur l'icône de cadenas à gauche de l'adresse du site (URL) et autorisez les notifications.");
       }
-    } catch (e) {
+    } catch {
       alert("Votre appareil ne semble pas supporter les notifications.");
     }
   };
@@ -181,6 +184,8 @@ const Dashboard = ({ setActiveTab }) => {
         </div>
       </div>
 
+      <InstallPWA placement="dashboard" />
+
       {/* Intelligent Insights */}
       {insights.length > 0 && (
         <div className="card" style={{ background: 'var(--bg-main)', border: '1.5px solid #F3F4F6', marginBottom: '12px' }}>
@@ -283,6 +288,14 @@ const Dashboard = ({ setActiveTab }) => {
           </button>
         </div>
 
+        {displayTransactions.length > 0 && (
+          <p style={{ color: 'var(--text-light)', fontSize: '12px', margin: '-8px 0 12px' }}>
+            Touchez une opération pour la corriger ou la supprimer.
+          </p>
+        )}
+
+        {editingTx && <TransactionEditModal tx={editingTx} onClose={() => setEditingTx(null)} />}
+
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <AnimatePresence>
             {displayTransactions.length > 0 ? (
@@ -298,8 +311,13 @@ const Dashboard = ({ setActiveTab }) => {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.95 }}
-                    className="card free-transaction-card" 
-                    style={{ margin: 0, padding: '16px' }}
+                    className="card free-transaction-card"
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Modifier ou supprimer cette opération"
+                    onClick={() => setEditingTx(tx)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') setEditingTx(tx); }}
+                    style={{ margin: 0, padding: '16px', cursor: 'pointer' }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>

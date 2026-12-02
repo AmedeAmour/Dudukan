@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, lazy, Suspense } from 'react';
 import { FinanceProvider, useFinance } from './context/FinanceContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Dashboard from './screens/Dashboard';
@@ -9,12 +9,12 @@ import Savings from './screens/Savings';
 import Onboarding from './screens/Onboarding';
 import Settings from './screens/Settings';
 import Auth from './screens/Auth';
-import Admin from './screens/Admin';
+const Admin = lazy(() => import('./screens/Admin'));
 import BottomNav from './components/BottomNav';
 import NotificationObserver from './components/NotificationObserver';
-import InstallPWA from './components/InstallPWA';
-import PremiumApp from './premium/PremiumApp';
-import Payment from './screens/Payment';
+import AppLoader from './components/AppLoader';
+const PremiumApp = lazy(() => import('./premium/PremiumApp'));
+const Payment = lazy(() => import('./screens/Payment'));
 import { supabase } from './supabaseClient';
 
 const DEFAULT_ADMIN_EMAILS = ['growpeak.agence@gmail.com'];
@@ -30,15 +30,10 @@ const getAllowedAdminEmails = () => {
 
 const isAdminUser = (user) => {
   const email = (user?.email || '').toLowerCase();
-  const metadata = user?.user_metadata || {};
+  // user_metadata is editable by the user themself: only trust app_metadata (server-only).
   const appMetadata = user?.app_metadata || {};
 
-  return (
-    getAllowedAdminEmails().has(email)
-    || metadata.is_admin === true
-    || metadata.role === 'admin'
-    || appMetadata.role === 'admin'
-  );
+  return getAllowedAdminEmails().has(email) || appMetadata.role === 'admin';
 };
 
 const AdminAccessDenied = ({ user, onSignOut }) => (
@@ -57,15 +52,14 @@ const AdminAccessDenied = ({ user, onSignOut }) => (
   </div>
 );
 
-const AppContent = () => {
+const MainAppContent = () => {
   const { onboarded, isInitialized, profile, dataLoadError } = useFinance();
-  const { session, loading, user, signOut } = useAuth();
+  const { session, loading, user } = useAuth();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [appMode, setAppMode] = useState('free');
   const [hasPremiumAccess, setHasPremiumAccess] = useState(false);
   const [premiumAccessLoading, setPremiumAccessLoading] = useState(false);
   const [paymentReturnInfo, setPaymentReturnInfo] = useState(null);
-  const isAdminRoute = window.location.pathname.startsWith('/admin');
 
   const refreshPremiumAccess = useCallback(async () => {
     if (!user?.id) {
@@ -83,8 +77,9 @@ const AppContent = () => {
       freshUser = user;
     }
 
-    const hasLegacyAccess = user?.user_metadata?.is_premium === true
-      || freshUser?.user_metadata?.is_premium === true;
+    // Never trust user_metadata: users can edit it via supabase.auth.updateUser.
+    // app_metadata is only writable with the service role key.
+    const hasLegacyAccess = freshUser?.app_metadata?.is_premium === true;
     try {
       const { data, error } = await supabase.rpc('has_premium_access', { target_user_id: user.id });
       const hasAccess = (!error && data === true) || hasLegacyAccess;
@@ -159,19 +154,11 @@ const AppContent = () => {
   }
 
   if (loading || !isInitialized || premiumAccessLoading) {
-    return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: 'var(--bg-main)', color: 'var(--navy)', fontWeight: '600' }}>Chargement de vos données...</div>;
+    return <AppLoader />;
   }
 
   if (!session) {
     return <Auth />;
-  }
-
-  if (isAdminRoute) {
-    if (!isAdminUser(user)) {
-      return <AdminAccessDenied user={user} onSignOut={signOut} />;
-    }
-
-    return <Admin />;
   }
 
   if (!onboarded) {
@@ -203,7 +190,7 @@ const AppContent = () => {
 
   // Switching between independent apps
   if (appMode === 'premium') {
-    const isPremiumUser = hasPremiumAccess || user?.user_metadata?.is_premium === true;
+    const isPremiumUser = hasPremiumAccess;
     if (isPremiumUser) {
       return <PremiumApp onSwitchMode={setAppMode} />;
     } else {
@@ -232,7 +219,6 @@ const AppContent = () => {
 
   return (
     <div className="app-container">
-      <InstallPWA />
       <NotificationObserver />
       {renderScreen()}
       <BottomNav activeTab={activeTab} setActiveTab={setActiveTab} />
@@ -240,12 +226,55 @@ const AppContent = () => {
   );
 };
 
+const AppContent = () => {
+  const { session, loading, user, signOut } = useAuth();
+  const isAdminRoute = window.location.pathname.startsWith('/admin');
+
+  useEffect(() => {
+    if (!session?.access_token || !user?.id || isAdminRoute) return;
+
+    const storageKey = `dudukan_activity_open_${user.id}`;
+    if (sessionStorage.getItem(storageKey) === '1') return;
+    sessionStorage.setItem(storageKey, '1');
+
+    fetch('/api/activity/open', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json',
+      },
+    }).catch(() => {});
+  }, [isAdminRoute, session, user]);
+
+  if (loading) {
+    return <AppLoader />;
+  }
+
+  if (!session) {
+    return <Auth />;
+  }
+
+  if (isAdminRoute) {
+    if (!isAdminUser(user)) {
+      return <AdminAccessDenied user={user} onSignOut={signOut} />;
+    }
+
+    return <Admin />;
+  }
+
+  return (
+    <FinanceProvider>
+      <MainAppContent />
+    </FinanceProvider>
+  );
+};
+
 function App() {
   return (
     <AuthProvider>
-      <FinanceProvider>
-        <AppContent />
-      </FinanceProvider>
+      <Suspense fallback={<AppLoader />}>
+      <AppContent />
+      </Suspense>
     </AuthProvider>
   );
 }

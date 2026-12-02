@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from './AuthContext';
 import { supabase } from '../supabaseClient';
 
@@ -72,22 +72,44 @@ export const FinanceProvider = ({ children }) => {
 
   const isEmptyFinancialData = (data) => !isMeaningfulData(data);
 
-  const markUserEdited = () => {
+  const markUserEdited = useCallback(() => {
     hasUserEditedRef.current = true;
-  };
+  }, []);
 
-  const trackSetter = (setter) => (value) => {
+  const setSalaryTracked = useCallback((value) => {
     markUserEdited();
-    setter(value);
-  };
+    setSalary(value);
+  }, [markUserEdited]);
 
-  const setSalaryTracked = trackSetter(setSalary);
-  const setNextMonthSalaryTracked = trackSetter(setNextMonthSalary);
-  const setCategoriesTracked = trackSetter(setCategories);
-  const setCurrencyTracked = trackSetter(setCurrency);
-  const setSavingsTracked = trackSetter(setSavings);
-  const setOnboardedTracked = trackSetter(setOnboarded);
-  const setNotificationScheduleTracked = trackSetter(setNotificationSchedule);
+  const setNextMonthSalaryTracked = useCallback((value) => {
+    markUserEdited();
+    setNextMonthSalary(value);
+  }, [markUserEdited]);
+
+  const setCategoriesTracked = useCallback((value) => {
+    markUserEdited();
+    setCategories(value);
+  }, [markUserEdited]);
+
+  const setCurrencyTracked = useCallback((value) => {
+    markUserEdited();
+    setCurrency(value);
+  }, [markUserEdited]);
+
+  const setSavingsTracked = useCallback((value) => {
+    markUserEdited();
+    setSavings(value);
+  }, [markUserEdited]);
+
+  const setOnboardedTracked = useCallback((value) => {
+    markUserEdited();
+    setOnboarded(value);
+  }, [markUserEdited]);
+
+  const setNotificationScheduleTracked = useCallback((value) => {
+    markUserEdited();
+    setNotificationSchedule(value);
+  }, [markUserEdited]);
 
   const syncWithCloud = async (dataToSync) => {
     if (!user || !isInitialized || dataLoadError || loadSource === 'load_failed' || loadSource === 'local_after_cloud_error') return;
@@ -234,46 +256,131 @@ export const FinanceProvider = ({ children }) => {
     }).format(amount);
   };
 
+  const newId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+  // Accepts an optional `date` (ISO string or yyyy-mm-dd) so users can record an operation after the fact.
+  const normalizeDate = (value) => {
+    if (!value) return new Date().toISOString();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      const today = new Date();
+      const [y, m, d] = value.split('-').map(Number);
+      const isToday = today.getFullYear() === y && today.getMonth() + 1 === m && today.getDate() === d;
+      return isToday ? today.toISOString() : new Date(y, m - 1, d, 12, 0, 0).toISOString();
+    }
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
+  };
+
   const addExpense = (expense, skipDebtUpdate = false) => {
     const amount = parseFloat(expense.amount);
-    if (isNaN(amount)) return;
+    if (isNaN(amount) || amount <= 0) return;
     markUserEdited();
     const now = new Date().toISOString();
-    setExpenses(prev => [...prev, { ...expense, amount, id: Date.now(), date: now }]);
+    let debtAllocations = expense.debtAllocations;
+    if (expense.categoryId === 'debt' && !skipDebtUpdate) {
+      // Spread the payment over open debts and remember the split, so a deletion can undo it.
+      let remainingToPay = amount;
+      debtAllocations = [];
+      debts.forEach(debt => {
+        if (remainingToPay <= 0 || debt.remaining <= 0) return;
+        const pay = Math.min(debt.remaining, remainingToPay);
+        remainingToPay -= pay;
+        debtAllocations.push({ debtId: debt.id, amount: pay });
+      });
+      setDebts(prevDebts => prevDebts.map(debt => {
+        const alloc = debtAllocations.find(a => a.debtId === debt.id);
+        return alloc ? { ...debt, remaining: Math.max(0, debt.remaining - alloc.amount) } : debt;
+      }));
+    }
+    setExpenses(prev => [...prev, {
+      ...expense,
+      amount,
+      id: newId(),
+      date: normalizeDate(expense.date),
+      ...(debtAllocations ? { debtAllocations } : {}),
+    }]);
     setLastActivity(now);
     if (expense.categoryId === 'savings') setSavings(prev => prev + amount);
-    if (expense.categoryId === 'debt' && !skipDebtUpdate) {
-      setDebts(prevDebts => {
-        let remainingToPay = amount;
-        return prevDebts.map(debt => {
-          if (remainingToPay <= 0 || debt.remaining <= 0) return debt;
-          const pay = Math.min(debt.remaining, remainingToPay);
-          remainingToPay -= pay;
-          return { ...debt, remaining: debt.remaining - pay };
-        });
-      });
-    }
   };
 
   const addIncome = (income) => {
     const amount = parseFloat(income.amount);
-    if (isNaN(amount)) return;
+    if (isNaN(amount) || amount <= 0) return;
     markUserEdited();
     const now = new Date().toISOString();
-    setExtraIncome(prev => [...prev, { ...income, amount, id: Date.now(), date: now }]);
+    setExtraIncome(prev => [...prev, { ...income, amount, id: newId(), date: normalizeDate(income.date) }]);
+    setLastActivity(now);
+  };
+
+  // Edit an expense or income. Debt repayments can only change their date and note:
+  // changing the amount would silently desynchronise the debt balances.
+  const updateTransaction = (tx, changes) => {
+    markUserEdited();
+    const now = new Date().toISOString();
+    if (tx.type === 'income') {
+      const amount = changes.amount !== undefined ? parseFloat(changes.amount) : tx.amount;
+      if (isNaN(amount) || amount <= 0) return false;
+      if (tx.fromSavings && amount !== tx.amount) {
+        setSavings(prev => prev + tx.amount - amount);
+      }
+      setExtraIncome(prev => prev.map(i => i.id === tx.id ? {
+        ...i,
+        amount,
+        note: changes.note ?? i.note,
+        date: changes.date ? normalizeDate(changes.date) : i.date,
+      } : i));
+      setLastActivity(now);
+      return true;
+    }
+
+    const isDebtPayment = tx.categoryId === 'debt';
+    const amount = !isDebtPayment && changes.amount !== undefined ? parseFloat(changes.amount) : tx.amount;
+    if (isNaN(amount) || amount <= 0) return false;
+    const categoryId = !isDebtPayment && changes.categoryId && changes.categoryId !== 'debt' ? changes.categoryId : tx.categoryId;
+    const oldSavings = tx.categoryId === 'savings' ? tx.amount : 0;
+    const newSavings = categoryId === 'savings' ? amount : 0;
+    if (oldSavings !== newSavings) setSavings(prev => Math.max(0, prev - oldSavings + newSavings));
+    setExpenses(prev => prev.map(e => e.id === tx.id ? {
+      ...e,
+      amount,
+      categoryId,
+      note: changes.note ?? e.note,
+      date: changes.date ? normalizeDate(changes.date) : e.date,
+    } : e));
+    setLastActivity(now);
+    return true;
+  };
+
+  const deleteTransaction = (tx) => {
+    markUserEdited();
+    const now = new Date().toISOString();
+    if (tx.type === 'income') {
+      if (tx.fromSavings) setSavings(prev => prev + tx.amount);
+      setExtraIncome(prev => prev.filter(i => i.id !== tx.id));
+    } else {
+      if (tx.categoryId === 'savings') setSavings(prev => Math.max(0, prev - tx.amount));
+      if (tx.categoryId === 'debt' && Array.isArray(tx.debtAllocations)) {
+        setDebts(prev => prev.map(debt => {
+          const alloc = tx.debtAllocations.find(a => a.debtId === debt.id);
+          return alloc ? { ...debt, remaining: Math.min(parseFloat(debt.amount) || Infinity, debt.remaining + alloc.amount) } : debt;
+        }));
+      }
+      setExpenses(prev => prev.filter(e => e.id !== tx.id));
+    }
     setLastActivity(now);
   };
 
   const addDebt = (debt) => {
     markUserEdited();
-    setDebts(prev => [...prev, { ...debt, id: Date.now(), remaining: parseFloat(debt.amount) }]);
+    setDebts(prev => [...prev, { ...debt, id: newId(), remaining: parseFloat(debt.amount) }]);
   };
   const updateDebt = (id, payment) => {
     const debt = debts.find(d => d.id === id);
     if (!debt) return;
     markUserEdited();
+    const pay = Math.min(debt.remaining, payment);
     setDebts(prev => prev.map(d => d.id === id ? { ...d, remaining: Math.max(0, d.remaining - payment) } : d));
-    addExpense({ amount: payment, categoryId: 'debt', note: `Remboursement : ${debt.lender}` }, true);
+    addExpense({ amount: payment, categoryId: 'debt', note: `Remboursement : ${debt.lender}`, debtAllocations: [{ debtId: id, amount: pay }] }, true);
   };
 
   const addToSavings = (amount, note = '') => addExpense({ amount, categoryId: 'savings', note: note || 'Épargne' });
@@ -282,7 +389,7 @@ export const FinanceProvider = ({ children }) => {
     if (val > savings) return alert("Épargne insuffisante");
     markUserEdited();
     setSavings(prev => prev - val);
-    addIncome({ amount: val, note: note || 'Retrait épargne' });
+    addIncome({ amount: val, note: note || 'Retrait épargne', fromSavings: true });
   };
 
   const startNewPeriod = () => {
@@ -380,13 +487,13 @@ export const FinanceProvider = ({ children }) => {
       isInitialized, salary, setSalary: setSalaryTracked, nextMonthSalary, setNextMonthSalary: setNextMonthSalaryTracked,
       dataLoadError, loadSource,
       extraIncome: currentMonthIncome, allIncome: extraIncome, addIncome, 
-      expenses: currentMonthExpenses, allExpenses: expenses, addExpense,
+      expenses: currentMonthExpenses, allExpenses: expenses, addExpense, updateTransaction, deleteTransaction,
       allTransactions: [...expenses.map(e => ({ ...e, type: 'expense' })), ...extraIncome.map(i => ({ ...i, type: 'income' }))].sort((a, b) => new Date(b.date) - new Date(a.date)),
       debts, addDebt, updateDebt, categories, setCategories: setCategoriesTracked, onboarded, setOnboarded: setOnboardedTracked,
       totalIncome: totalIncomeValue, totalExpenses: totalExpensesValue, balance: balanceValue,
       getCategorySpent, getCategoryBudget,
       daysRemaining: Math.max(1, new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() - new Date().getDate() + 1),
-      resteAVivre: balanceValue > 0 ? Math.round(balanceValue / 30) : 0,
+      resteAVivre: balanceValue > 0 ? Math.round(balanceValue / Math.max(1, new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() - new Date().getDate() + 1)) : 0,
       startNewPeriod, currency, setCurrency: setCurrencyTracked, formatCurrency, savings, setSavings: setSavingsTracked, addToSavings, withdrawFromSavings,
       notificationSchedule, setNotificationSchedule: setNotificationScheduleTracked, lastNotifiedDate, setLastNotifiedDate,
       resetData: async () => { if (user) { try { await supabase.from('user_data').delete().eq('id', user.id); } catch (e) {} } localStorage.clear(); window.location.reload(); },

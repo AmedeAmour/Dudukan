@@ -20,13 +20,16 @@ export const requireAdmin = async (req, res, supabase) => {
   }
 
   const email = (user.email || '').toLowerCase();
-  const metadata = user.user_metadata || {};
   const appMetadata = user.app_metadata || {};
-  const isAdmin =
+  const isConfiguredAdmin =
     getAdminEmails().has(email)
-    || metadata.is_admin === true
-    || metadata.role === 'admin'
     || appMetadata.role === 'admin';
+  const { data: adminRow } = await supabase
+    .from('admin_users')
+    .select('id')
+    .eq('id', user.id)
+    .maybeSingle();
+  const isAdmin = isConfiguredAdmin || Boolean(adminRow);
 
   if (!isAdmin) {
     sendJson(res, 403, { error: 'Acces admin refuse.' });
@@ -61,7 +64,7 @@ export const writeAdminAudit = async (supabase, adminUser, action, targetUserId,
       action,
       details,
     });
-  } catch (error) {
+  } catch {
     // The admin area still works if the optional audit table has not been created yet.
   }
 };

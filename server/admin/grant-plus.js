@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
-import { createSupabaseAdmin } from '../_utils/supabaseAdmin.js';
-import { requireAdmin, findUserByEmail, writeAdminAudit } from '../_utils/adminAuth.js';
-import { readJsonBody, sendJson } from '../_utils/http.js';
-import { getPlusPlan } from '../_utils/plusPlan.js';
+import { createSupabaseAdmin } from '../../api/_utils/supabaseAdmin.js';
+import { requireAdmin, findUserByEmail, writeAdminAudit } from '../../api/_utils/adminAuth.js';
+import { HttpError, readJsonBody, sendJson } from '../../api/_utils/http.js';
+import { getPlusPlan } from '../../api/_utils/plusPlan.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -15,7 +15,7 @@ export default async function handler(req, res) {
     const { user: adminUser, isAdmin } = await requireAdmin(req, res, supabase);
     if (!isAdmin) return;
 
-    const { body } = await readJsonBody(req);
+    const { body } = await readJsonBody(req, { maxBytes: 16 * 1024 });
     const targetUser = await findUserByEmail(supabase, body.email);
     if (!targetUser) return sendJson(res, 404, { error: 'Utilisateur introuvable.' });
 
@@ -52,6 +52,7 @@ export default async function handler(req, res) {
     };
     const { error: metadataError } = await supabase.auth.admin.updateUserById(targetUser.id, {
       user_metadata: nextMetadata,
+      app_metadata: { ...(targetUser.app_metadata || {}), is_premium: true },
     });
     if (metadataError) throw metadataError;
 
@@ -66,6 +67,10 @@ export default async function handler(req, res) {
       providerTransactionId: transactionId,
     });
   } catch (error) {
-    return sendJson(res, 500, { error: error.message || 'Erreur activation Plus.' });
+    console.error('Admin grant plus error:', error);
+    if (error instanceof HttpError) {
+      return sendJson(res, error.statusCode, { error: error.message, code: error.code });
+    }
+    return sendJson(res, 500, { error: 'Erreur activation Plus.' });
   }
 }

@@ -1,3 +1,5 @@
+export const MIN_PLUS_PLAN_AMOUNT = 100;
+
 export const DEFAULT_PLUS_PLAN = {
   code: 'lifetime_9900_xof',
   amount: 9900,
@@ -17,13 +19,16 @@ export const normalizePlusPlan = (value = {}) => {
   const amount = Number(value.amount ?? DEFAULT_PLUS_PLAN.amount);
   const originalAmount = Number(value.originalAmount ?? DEFAULT_PLUS_PLAN.originalAmount);
   const currency = String(value.currency || DEFAULT_PLUS_PLAN.currency).trim().toUpperCase();
-  const code = String(value.code || `lifetime_${amount}_${currency}`.toLowerCase()).trim();
+  const normalizedAmount = Number.isFinite(amount) && amount > 0
+    ? Math.max(MIN_PLUS_PLAN_AMOUNT, Math.round(amount))
+    : DEFAULT_PLUS_PLAN.amount;
+  const code = String(value.code || `lifetime_${normalizedAmount}_${currency}`.toLowerCase()).trim();
 
   return {
     ...DEFAULT_PLUS_PLAN,
     ...value,
     code,
-    amount: Number.isFinite(amount) && amount > 0 ? Math.round(amount) : DEFAULT_PLUS_PLAN.amount,
+    amount: normalizedAmount,
     originalAmount: Number.isFinite(originalAmount) && originalAmount > 0 ? Math.round(originalAmount) : DEFAULT_PLUS_PLAN.originalAmount,
     currency: currency || DEFAULT_PLUS_PLAN.currency,
   };

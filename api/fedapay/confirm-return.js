@@ -1,5 +1,5 @@
 import { createSupabaseAdmin, getUserFromRequest } from '../_utils/supabaseAdmin.js';
-import { sendJson } from '../_utils/http.js';
+import { enforceRateLimit, sendJson } from '../_utils/http.js';
 import { DEFAULT_PLUS_PLAN } from '../_utils/plusPlan.js';
 
 const APP_CODE = 'dudukan';
@@ -103,6 +103,12 @@ export default async function handler(req, res) {
     return sendJson(res, 405, { error: 'Method not allowed.' });
   }
 
+  if (!enforceRateLimit(req, res, {
+    key: `confirm-return:${req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'}`,
+    limit: 20,
+    windowMs: 60_000,
+  })) return;
+
   try {
     const supabase = createSupabaseAdmin();
     const { user, error: userError } = await getUserFromRequest(req, supabase);
@@ -171,7 +177,14 @@ export default async function handler(req, res) {
     if (updateError) throw updateError;
 
     await supabase.auth.admin.updateUserById(user.id, {
-      user_metadata: { is_premium: true },
+      user_metadata: {
+        ...(user.user_metadata || {}),
+        is_premium: true,
+      },
+      app_metadata: {
+        ...(user.app_metadata || {}),
+        is_premium: true,
+      },
     });
 
     return sendJson(res, 200, {
