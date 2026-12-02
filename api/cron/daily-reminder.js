@@ -172,7 +172,10 @@ export default async function handler(req, res) {
         const now = local.hour * 60 + local.minute;
         // Called every 5 minutes: send during the hour that follows the chosen time.
         const inWindow = now >= target && now < target + 60;
-        const alreadySent = sub.last_sent_at && localParts(sub.last_sent_at, timeZone).day === local.day;
+        // Already sent today for this time slot. If the user moved the time later
+        // after an earlier reminder, the new time still gets its reminder.
+        const last = sub.last_sent_at ? localParts(sub.last_sent_at, timeZone) : null;
+        const alreadySent = last && last.day === local.day && last.hour * 60 + last.minute >= target;
 
         if (!dayConf.enabled || !inWindow || alreadySent) { stats.skipped += 1; continue; }
 
