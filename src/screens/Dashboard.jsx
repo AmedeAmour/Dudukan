@@ -7,13 +7,14 @@ import {
   PiggyBank, User, Info 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { NotificationService } from '../NotificationService';
+import { NotificationService, subscribeToPush } from '../NotificationService';
 import InstallPWA from '../components/InstallPWA';
 import TransactionEditModal from '../components/TransactionEditModal';
+import TodayCard from '../components/TodayCard';
 
 const Dashboard = ({ setActiveTab }) => {
   const { salary, totalIncome, balance, totalExpenses, resteAVivre, daysRemaining, expenses, allTransactions, formatCurrency, categories, getFinancialHealth } = useFinance();
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const firstName = user?.user_metadata?.full_name?.split(' ')[0] || '';
   const [showAll, setShowAll] = useState(false);
   const [editingTx, setEditingTx] = useState(null);
@@ -33,6 +34,7 @@ const Dashboard = ({ setActiveTab }) => {
       setNotifPermission(granted ? 'granted' : 'denied');
       if (granted) {
         NotificationService.sendNotification("C'est parti !", "Vous recevrez désormais des rappels intelligents.");
+        subscribeToPush(session?.access_token);
       } else {
         alert("Les notifications semblent bloquées. Pour les activer, cliquez sur l'icône de cadenas à gauche de l'adresse du site (URL) et autorisez les notifications.");
       }
@@ -110,12 +112,14 @@ const Dashboard = ({ setActiveTab }) => {
         </div>
       </header>
 
+      <TodayCard onAdd={() => setActiveTab('expenses')} />
+
       {/* Main Balance Card */}
       <div className="card free-hero-card free-balance-card" style={{ background: 'var(--navy)', color: 'white', border: 'none', position: 'relative', overflow: 'hidden' }}>
         <div style={{ position: 'relative', zIndex: 1 }}>
           <div className="free-balance-top-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div className="free-balance-main">
-              <p style={{ opacity: 0.8, fontSize: '14px', marginBottom: '8px' }}>Reste à vivre (Solde total)</p>
+              <p style={{ opacity: 0.8, fontSize: '14px', marginBottom: '8px' }}>Ce qu'il me reste ce mois</p>
               <h2 className="free-money free-money-hero" style={{ color: 'white', fontSize: '32px', marginBottom: '24px' }}>{formatCurrency(balance)}</h2>
             </div>
             <div className="free-health-score" style={{ textAlign: 'right' }}>
@@ -164,7 +168,7 @@ const Dashboard = ({ setActiveTab }) => {
       {/* Reste à vivre daily card */}
       <div className="free-metric-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
         <div className="card free-metric-card" style={{ margin: 0 }}>
-          <p style={{ color: 'var(--text-light)', fontSize: '12px', marginBottom: '4px' }}>Moyenne / jour</p>
+          <p style={{ color: 'var(--text-light)', fontSize: '12px', marginBottom: '4px' }}>Par jour jusqu'à la fin du mois</p>
           <h3 className="free-money" style={{ fontSize: '18px' }}>{formatCurrency(resteAVivre)}</h3>
           <p style={{ color: 'var(--text-light)', fontSize: '11px', marginTop: '4px' }}>{daysRemaining}j restants</p>
         </div>
@@ -193,12 +197,25 @@ const Dashboard = ({ setActiveTab }) => {
             <Info size={16} color="var(--accent-blue)" /> Conseils intelligents
           </h4>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {insights.map((insight, i) => (
-              <div key={i} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
-                <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--accent-blue)', marginTop: '6px', flexShrink: 0 }} />
-                <p style={{ fontSize: '13px', color: 'var(--text-main)', lineHeight: '1.4' }}>{insight}</p>
-              </div>
-            ))}
+            {insights.map((insight) => {
+              const dot = insight.tone === 'danger' ? 'var(--accent-red)' : insight.tone === 'warn' ? 'var(--accent-orange)' : insight.tone === 'good' ? 'var(--emerald)' : 'var(--accent-blue)';
+              return (
+                <div key={insight.id} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
+                  <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: dot, marginTop: '6px', flexShrink: 0 }} />
+                  <div style={{ flex: 1 }}>
+                    <p style={{ fontSize: '13px', color: 'var(--text-main)', lineHeight: '1.4' }}>{insight.text}</p>
+                    {insight.action && (
+                      <button
+                        onClick={() => setActiveTab(insight.action.tab)}
+                        style={{ marginTop: '6px', padding: 0, background: 'none', border: 'none', color: 'var(--accent-blue)', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        {insight.action.label}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

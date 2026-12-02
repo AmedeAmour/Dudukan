@@ -58,7 +58,7 @@ const Analytics = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {insights.map((insight, idx) => (
             <motion.div 
-              key={idx}
+              key={insight.id}
               initial={{ x: -20, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
               transition={{ delay: 0.1 * idx }}
@@ -68,16 +68,16 @@ const Analytics = () => {
                 display: 'flex', 
                 gap: '16px', 
                 alignItems: 'center',
-                borderLeft: `4px solid ${insight.includes('Critique') || insight.includes('Alerte') ? 'var(--accent-red)' : insight.includes('Excellent') || insight.includes('Félicitations') ? 'var(--emerald)' : 'var(--accent-blue)'}`
+                borderLeft: `4px solid ${insight.tone === 'danger' ? 'var(--accent-red)' : insight.tone === 'good' ? 'var(--emerald)' : 'var(--accent-blue)'}`
               }}
             >
               <div style={{ 
-                color: insight.includes('Critique') || insight.includes('Alerte') ? 'var(--accent-red)' : insight.includes('Excellent') || insight.includes('Félicitations') ? 'var(--emerald)' : 'var(--accent-blue)' 
+                color: insight.tone === 'danger' ? 'var(--accent-red)' : insight.tone === 'good' ? 'var(--emerald)' : 'var(--accent-blue)' 
               }}>
-                {insight.includes('Critique') ? <AlertTriangle size={24} /> : <Lightbulb size={24} />}
+                {insight.tone === 'danger' ? <AlertTriangle size={24} /> : <Lightbulb size={24} />}
               </div>
               <p style={{ fontSize: '14px', color: 'var(--navy)', fontWeight: '500', lineHeight: '1.4' }}>
-                {insight}
+                {insight.text}
               </p>
             </motion.div>
           ))}

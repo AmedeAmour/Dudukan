@@ -16,6 +16,7 @@ import AppLoader from './components/AppLoader';
 const PremiumApp = lazy(() => import('./premium/PremiumApp'));
 const Payment = lazy(() => import('./screens/Payment'));
 import { supabase } from './supabaseClient';
+import { subscribeToPush } from './NotificationService';
 
 const DEFAULT_ADMIN_EMAILS = ['growpeak.agence@gmail.com'];
 
@@ -55,7 +56,12 @@ const AdminAccessDenied = ({ user, onSignOut }) => (
 const MainAppContent = () => {
   const { onboarded, isInitialized, profile, dataLoadError } = useFinance();
   const { session, loading, user } = useAuth();
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('action') === 'add') return 'expenses';
+    const tab = params.get('tab');
+    return ['budget', 'expenses', 'debts', 'savings'].includes(tab) ? tab : 'dashboard';
+  });
   const [appMode, setAppMode] = useState('free');
   const [hasPremiumAccess, setHasPremiumAccess] = useState(false);
   const [premiumAccessLoading, setPremiumAccessLoading] = useState(false);
@@ -244,6 +250,8 @@ const AppContent = () => {
         'Content-Type': 'application/json',
       },
     }).catch(() => {});
+
+    subscribeToPush(session.access_token);
   }, [isAdminRoute, session, user]);
 
   if (loading) {

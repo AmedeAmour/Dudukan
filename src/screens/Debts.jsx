@@ -2,10 +2,13 @@ import React, { useState } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { CreditCard, Plus, User, Calendar, CheckCircle2 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import LoansSection from '../components/LoansSection';
 
 const Debts = () => {
   const { debts, addDebt, updateDebt, currency, formatCurrency } = useFinance();
   const [showAdd, setShowAdd] = useState(false);
+  const [view, setView] = useState('mine'); // 'mine' = je dois, 'owed' = on me doit
+  const [showAddLoan, setShowAddLoan] = useState(false);
   const [newDebt, setNewDebt] = useState({ lender: '', amount: '', dueDate: '' });
 
   const handleAdd = (e) => {
@@ -29,17 +32,33 @@ const Debts = () => {
       <header style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h1 style={{ fontSize: '24px' }}>Dettes</h1>
-          <p style={{ color: 'var(--text-light)', fontSize: '14px' }}>Gérez vos remboursements</p>
+          <p style={{ color: 'var(--text-light)', fontSize: '14px' }}>{view === 'mine' ? 'Ce que je dois' : "Ce qu'on me doit"}</p>
         </div>
         <button 
-          aria-label="Ajouter une dette"
-          onClick={() => setShowAdd(!showAdd)}
+          aria-label={view === 'mine' ? 'Ajouter une dette' : 'Ajouter un prêt'}
+          onClick={() => (view === 'mine' ? setShowAdd(!showAdd) : setShowAddLoan(!showAddLoan))}
           style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'var(--navy)', color: 'white', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
         >
           <Plus size={20} />
         </button>
       </header>
 
+      <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', background: '#F3F4F6', padding: '4px', borderRadius: '12px' }}>
+        {[['mine', 'Je dois'], ['owed', 'On me doit']].map(([key, label]) => (
+          <button
+            key={key}
+            onClick={() => setView(key)}
+            style={{ flex: 1, padding: '10px', borderRadius: '10px', border: 'none', fontWeight: 600, fontSize: '14px', cursor: 'pointer', background: view === key ? 'white' : 'transparent', color: view === key ? 'var(--navy)' : 'var(--text-light)', boxShadow: view === key ? '0 1px 3px rgba(0,0,0,0.08)' : 'none' }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === 'owed' ? (
+        <LoansSection showAdd={showAddLoan} onCloseAdd={() => setShowAddLoan(false)} />
+      ) : (
+      <>
       <div className="card free-hero-card free-debt-total-card" style={{ background: 'var(--accent-red)', color: 'white', border: 'none' }}>
         <p style={{ opacity: 0.9, fontSize: '14px' }}>Total des dettes</p>
         <h2 className="free-money free-money-hero" style={{ color: 'white', fontSize: '28px' }}>{formatCurrency(totalDebt)}</h2>
@@ -181,6 +200,8 @@ const Debts = () => {
           </div>
         )}
       </div>
+      </>
+      )}
     </motion.div>
   );
 };

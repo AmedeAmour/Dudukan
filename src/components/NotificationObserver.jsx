@@ -19,7 +19,7 @@ const NotificationObserver = () => {
       const currentMinute = now.getMinutes();
       const [targetHour, targetMinute] = dayConfig.time.split(':').map(Number);
       
-      const todayStr = now.toISOString().split('T')[0];
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
       if (lastNotifiedDate !== todayStr) {
         const nowMinutes = currentHour * 60 + currentMinute;

@@ -27,3 +27,9 @@ dist-ssr
 .vercel
 .env*.local
 supabase/.temp/
+
+# Android signing keys (never commit)
+*.keystore
+*.jks
+android/*.aab
+android/*.apk

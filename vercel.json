@@ -22,6 +22,9 @@
       ]
     }
   ],
+  "crons": [
+    { "path": "/api/cron/daily-reminder", "schedule": "0 19 * * *" }
+  ],
   "rewrites": [
     {
       "source": "/((?!api/.*).*)",

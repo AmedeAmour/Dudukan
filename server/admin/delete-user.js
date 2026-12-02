@@ -40,7 +40,7 @@ const deletePublicUserRows = async (supabase, userId) => {
   }
 };
 
-const hardDeleteWithRpc = async (supabase, userId) => {
+export const hardDeleteWithRpc = async (supabase, userId) => {
   const { error } = await supabase.rpc('admin_delete_user_cascade', {
     target_user_id: userId,
   });
@@ -50,7 +50,7 @@ const hardDeleteWithRpc = async (supabase, userId) => {
   return true;
 };
 
-const hardDeleteWithAuthApi = async (supabase, userId) => {
+export const hardDeleteWithAuthApi = async (supabase, userId) => {
   await deletePublicUserRows(supabase, userId);
   const { error } = await supabase.auth.admin.deleteUser(userId, false);
   if (error) throw error;

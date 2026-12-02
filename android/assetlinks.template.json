@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.dudukan.app",
+      "sha256_cert_fingerprints": [
+        "REMPLACER:PAR:EMPREINTE:SHA256:CLE:SIGNATURE:APPLICATION:PLAY",
+        "REMPLACER:PAR:EMPREINTE:SHA256:CLE:IMPORTATION"
+      ]
+    }
+  }
+]

@@ -1,0 +1,208 @@
+import webpush from 'web-push';
+import { createSupabaseAdmin } from '../_utils/supabaseAdmin.js';
+import { sendJson } from '../_utils/http.js';
+import { tontineStatus } from '../../src/insights/plans.js';
+
+// Reminder dispatcher. Safe to call every hour (Supabase pg_cron, see
+// supabase/migrations/20261203_push_reminder_cron.sql) and once a day (Vercel Cron).
+// Each device gets at most one reminder per local day, at the hour its owner chose
+// in Réglages → Planning des rappels, with a message built from their own figures.
+const DEFAULT_TIMEZONE = process.env.REMINDER_TIMEZONE || 'Africa/Porto-Novo';
+const DEFAULT_TIME = '20:00';
+const DAY = 24 * 60 * 60 * 1000;
+
+const localParts = (date, timeZone) => {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, weekday: 'short',
+  }).formatToParts(new Date(date)).map(p => [p.type, p.value]));
+  const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday);
+  return {
+    day: `${parts.year}-${parts.month}-${parts.day}`,
+    year: Number(parts.year), month: Number(parts.month), date: Number(parts.day),
+    hour: Number(parts.hour) % 24, minute: Number(parts.minute), weekday,
+  };
+};
+
+const safeZone = (tz) => {
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return tz; } catch { return DEFAULT_TIMEZONE; }
+};
+
+const money = (value) => `${Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} F`;
+const sum = (list) => list.reduce((acc, x) => acc + (Number(x?.amount) || 0), 0);
+
+const FALLBACK = [
+  { title: 'Bonsoir', body: "Combien avez-vous dépensé aujourd'hui ? Notez-le en 10 secondes." },
+  { title: 'Dudukan', body: "Marché, transport, crédit… Qu'avez-vous payé aujourd'hui ?" },
+  { title: 'Faisons le point', body: 'Notez vos dépenses pour savoir combien il vous reste demain.' },
+];
+
+const streakEndingYesterday = (activityDays, local, timeZone) => {
+  const set = new Set(activityDays || []);
+  let count = 0;
+  for (let i = 1; i < 400; i += 1) {
+    const d = localParts(Date.now() - i * DAY, timeZone).day;
+    if (!set.has(d)) break;
+    count += 1;
+  }
+  return count;
+};
+
+// Returns { title, body, urgent } or null when nothing should be sent.
+export const buildReminder = (data, local, timeZone) => {
+  data = data || {};
+  const expenses = Array.isArray(data.expenses) ? data.expenses : [];
+  const income = Array.isArray(data.extraIncome) ? data.extraIncome : [];
+  const dayOf = (iso) => localParts(iso, timeZone).day;
+
+  // 1. Debt due today or tomorrow: sent even if the user already recorded something.
+  const tomorrow = new Date(Date.UTC(local.year, local.month - 1, local.date + 1)).toISOString().slice(0, 10);
+  const due = (Array.isArray(data.debts) ? data.debts : [])
+    .find(d => d?.remaining > 0 && (d.dueDate === local.day || d.dueDate === tomorrow));
+  if (due) {
+    const who = due.lender ? ` envers ${due.lender}` : '';
+    return {
+      urgent: true,
+      title: due.dueDate === local.day ? "Échéance aujourd'hui" : 'Échéance demain',
+      body: `Dette${who} : ${money(due.remaining)} à rembourser ${due.dueDate === local.day ? "aujourd'hui" : 'demain'}.`,
+      url: '/?from=reminder&tab=debts',
+    };
+  }
+
+  // 1b. Tontine contribution due today or tomorrow.
+  const todayDate = new Date(local.year, local.month - 1, local.date);
+  for (const t of (Array.isArray(data.tontines) ? data.tontines : [])) {
+    if (!t?.startDate) continue;
+    const s = tontineStatus(t, todayDate);
+    if (!s.finished && (s.daysToNext === 0 || s.daysToNext === 1)) {
+      return {
+        urgent: true,
+        title: s.daysToNext === 0 ? "Tontine aujourd'hui" : 'Tontine demain',
+        body: `« ${t.name} » : cotisation de ${money(t.amount)} à verser ${s.daysToNext === 0 ? "aujourd'hui" : 'demain'}.`,
+        url: '/?from=reminder&tab=savings',
+      };
+    }
+  }
+
+  // Month figures, from the user's own data.
+  const periodStart = data.periodStart ? new Date(data.periodStart) : new Date(Date.UTC(local.year, local.month - 1, 1));
+  const inPeriod = (tx) => tx?.date && new Date(tx.date) >= periodStart;
+  const totalIncome = (Number(data.salary) || 0) + sum(income.filter(tx => !tx?.date || inPeriod(tx)));
+  const balance = totalIncome - sum(expenses.filter(inPeriod));
+  const lastDay = new Date(Date.UTC(local.year, local.month, 0)).getUTCDate();
+  const daysLeft = Math.max(1, lastDay - local.date + 1);
+  const perDay = Math.round(balance / daysLeft / 100) * 100;
+
+  // Already recorded something today: a short end-of-day summary instead of a nudge.
+  const spentToday = sum(expenses.filter(tx => tx?.date && dayOf(tx.date) === local.day));
+  const activeToday = (Array.isArray(data.activityDays) && data.activityDays.includes(local.day))
+    || [...expenses, ...income].some(tx => tx?.date && dayOf(tx.date) === local.day);
+  if (activeToday) {
+    const head = spentToday > 0 ? `Aujourd'hui : ${money(spentToday)} de dépenses notées.` : 'Journée notée sans dépense.';
+    const tail = totalIncome > 0 && balance > 0
+      ? ` Il vous reste ${money(balance)}, soit ${money(perDay)} par jour jusqu'à la fin du mois.`
+      : totalIncome > 0 ? ' Vos dépenses dépassent vos revenus ce mois-ci.' : ' Un oubli ? Ajoutez-le maintenant.';
+    return { title: 'Bilan du jour', body: head + tail };
+  }
+
+  // 2. Start of the month: salary and saving first.
+  if (local.date <= 2) {
+    return { title: 'Nouveau mois', body: 'Votre salaire est arrivé ? Notez-le et mettez une part de côté avant les autres dépenses.' };
+  }
+
+  // 3. Streak about to break.
+  const streak = streakEndingYesterday(data.activityDays, local, timeZone);
+  if (streak >= 3) {
+    return { title: `${streak} jours de suite`, body: "Ne cassez pas votre série : notez vos dépenses d'aujourd'hui, même si c'est zéro." };
+  }
+
+  // 4. What is left for the rest of the month.
+  if (totalIncome > 0 && balance > 0) {
+    return {
+      title: local.date === 15 ? 'Mi-mois' : 'Bonsoir',
+      body: `Il vous reste ${money(balance)} pour ${daysLeft} jours, soit ${money(perDay)} par jour. Notez vos dépenses du jour pour garder ce chiffre juste.`,
+    };
+  }
+  if (totalIncome > 0 && balance <= 0) {
+    return { title: 'Attention', body: 'Vos dépenses dépassent vos revenus ce mois-ci. Notez celles du jour pour voir où ajuster.' };
+  }
+
+  return FALLBACK[local.date % FALLBACK.length];
+};
+
+export default async function handler(req, res) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.headers.authorization !== `Bearer ${secret}`) {
+    return sendJson(res, 401, { error: 'Non autorise.' });
+  }
+
+  const publicKey = (process.env.VAPID_PUBLIC_KEY || '').trim();
+  const privateKey = (process.env.VAPID_PRIVATE_KEY || '').trim();
+  const subject = (process.env.VAPID_SUBJECT || '').trim();
+  if (!publicKey || !privateKey || !subject) {
+    return sendJson(res, 503, { error: 'VAPID non configure.' });
+  }
+  webpush.setVapidDetails(subject, publicKey, privateKey);
+
+  try {
+    const supabase = createSupabaseAdmin();
+    const stats = { sent: 0, skipped: 0, removed: 0 };
+
+    for (let from = 0; ; from += 500) {
+      const { data: subs, error } = await supabase
+        .from('push_subscriptions')
+        .select('id, user_id, endpoint, p256dh, auth, timezone, last_sent_at')
+        .order('created_at', { ascending: true })
+        .range(from, from + 499);
+      if (error) throw error;
+      if (!subs || subs.length === 0) break;
+
+      const userIds = [...new Set(subs.map(s => s.user_id))];
+      const { data: rows } = await supabase.from('user_data').select('id, data').in('id', userIds);
+      const dataByUser = new Map((rows || []).map(r => [r.id, r.data]));
+
+      for (const sub of subs) {
+        const timeZone = safeZone(sub.timezone || DEFAULT_TIMEZONE);
+        const local = localParts(Date.now(), timeZone);
+        const data = dataByUser.get(sub.user_id) || {};
+
+        const schedule = Array.isArray(data.notificationSchedule) ? data.notificationSchedule : [];
+        const dayConf = schedule.find(s => s?.day === local.weekday) || { enabled: true, time: DEFAULT_TIME };
+        const [th, tm] = String(dayConf.time || DEFAULT_TIME).split(':').map(Number);
+        const target = (th || 0) * 60 + (tm || 0);
+        const now = local.hour * 60 + local.minute;
+        // Called every 5 minutes: send during the hour that follows the chosen time.
+        const inWindow = now >= target && now < target + 60;
+        const alreadySent = sub.last_sent_at && localParts(sub.last_sent_at, timeZone).day === local.day;
+
+        if (!dayConf.enabled || !inWindow || alreadySent) { stats.skipped += 1; continue; }
+
+        const message = buildReminder(data, local, timeZone);
+        if (!message) { stats.skipped += 1; continue; }
+
+        try {
+          await webpush.sendNotification(
+            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+            JSON.stringify({ title: message.title, body: message.body, url: message.url || '/?from=reminder' }),
+            { TTL: 6 * 60 * 60 },
+          );
+          stats.sent += 1;
+          await supabase.from('push_subscriptions').update({ last_sent_at: new Date().toISOString() }).eq('id', sub.id);
+        } catch (err) {
+          if (err?.statusCode === 404 || err?.statusCode === 410) {
+            await supabase.from('push_subscriptions').delete().eq('id', sub.id);
+            stats.removed += 1;
+          } else {
+            console.error('Push send error:', err?.statusCode, err?.body);
+          }
+        }
+      }
+
+      if (subs.length < 500) break;
+    }
+
+    return sendJson(res, 200, { ok: true, ...stats });
+  } catch (error) {
+    console.error('Reminder error:', error);
+    return sendJson(res, 500, { error: 'Erreur rappel.' });
+  }
+}

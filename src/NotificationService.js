@@ -97,3 +97,40 @@ export const NotificationService = {
     }
   }
 };
+
+const urlBase64ToUint8Array = (base64String) => {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map((char) => char.charCodeAt(0)));
+};
+
+// Registers this device for server-sent reminders (they arrive even when the app is closed).
+// Safe to call on every app start: it only re-sends the existing subscription.
+export const subscribeToPush = async (accessToken, { test = false } = {}) => {
+  try {
+    const publicKey = (import.meta.env.VITE_VAPID_PUBLIC_KEY || '').trim();
+    if (!publicKey || !accessToken) return false;
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return false;
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
+
+    const registration = await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      });
+    }
+
+    const response = await fetch('/api/push/subscribe', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...subscription.toJSON(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, test }),
+    });
+    return response.ok;
+  } catch (error) {
+    console.warn('Push subscription failed:', error);
+    return false;
+  }
+};

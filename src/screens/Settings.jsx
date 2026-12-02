@@ -5,10 +5,11 @@ import { supabase } from '../supabaseClient';
 import { 
   Trash2, LogOut, ChevronRight, Calculator, Bell, 
   Shield, Plus, Camera, User, Download, Coins, 
-  ChevronDown, Check
+  ChevronDown, Check, UserX, FileText
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { NotificationService } from '../NotificationService';
+import { NotificationService, subscribeToPush } from '../NotificationService';
+import DeleteAccountModal from '../components/DeleteAccountModal';
 
 const Settings = ({ onSwitchToPremium }) => {
   const finance = useFinance();
@@ -23,8 +24,10 @@ const Settings = ({ onSwitchToPremium }) => {
     categories = []
   } = finance || {};
 
-  const { user = null, signOut = () => {}, updateProfile = () => {} } = auth || {};
+  const { user = null, session = null, signOut = () => {}, updateProfile = () => {} } = auth || {};
+  const [pushTest, setPushTest] = useState({ state: 'idle', message: '' });
 
+  const [showDeleteAccount, setShowDeleteAccount] = useState(false);
   const [tempSalary, setTempSalary] = useState('');
   const [showSim, setShowSim] = useState(false);
   const [targetSalary, setTargetSalary] = useState('');
@@ -472,7 +475,7 @@ const Settings = ({ onSwitchToPremium }) => {
                     checked={s.enabled} 
                     onChange={(e) => {
                       const newSched = [...notificationSchedule];
-                      newSched[idx].enabled = e.target.checked;
+                      newSched[idx] = { ...newSched[idx], enabled: e.target.checked };
                       setNotificationSchedule(newSched);
                     }}
                     style={{ width: '16px', height: '16px' }}
@@ -485,13 +488,37 @@ const Settings = ({ onSwitchToPremium }) => {
                   disabled={!s.enabled}
                   onChange={(e) => {
                     const newSched = [...notificationSchedule];
-                    newSched[idx].time = e.target.value;
+                    newSched[idx] = { ...newSched[idx], time: e.target.value };
                     setNotificationSchedule(newSched);
                   }}
                   style={{ border: '1px solid #E5E7EB', borderRadius: '6px', padding: '2px 6px', fontSize: '13px', background: s.enabled ? 'white' : '#F9FAFB' }}
                 />
               </div>
             ))}
+            <p style={{ fontSize: '12px', color: 'var(--text-light)', lineHeight: '1.5', marginTop: '12px' }}>
+              Le rappel arrive à l'heure choisie (à l'heure près), même application fermée. Il n'est pas envoyé si vous avez déjà noté quelque chose ce jour-là, sauf pour une dette qui arrive à échéance.
+            </p>
+            <button
+              disabled={pushTest.state === 'loading'}
+              onClick={async () => {
+                setPushTest({ state: 'loading', message: '' });
+                const granted = typeof Notification !== 'undefined' && (Notification.permission === 'granted' || await NotificationService.requestPermission());
+                if (!granted) {
+                  setPushTest({ state: 'error', message: "Les notifications sont bloquées. Autorisez-les dans les réglages du téléphone pour Dudukan." });
+                  return;
+                }
+                const ok = await subscribeToPush(session?.access_token, { test: true });
+                setPushTest(ok
+                  ? { state: 'ok', message: 'Rappel test envoyé. Il doit apparaître dans quelques secondes.' }
+                  : { state: 'error', message: "Impossible d'activer les rappels sur cet appareil pour le moment. Vérifiez votre connexion et réessayez." });
+              }}
+              style={{ marginTop: '10px', width: '100%', padding: '12px', borderRadius: '10px', border: '1.5px solid #E5E7EB', background: 'white', color: 'var(--navy)', fontWeight: 600, fontSize: '14px', cursor: 'pointer' }}
+            >
+              {pushTest.state === 'loading' ? 'Envoi…' : 'Recevoir un rappel test'}
+            </button>
+            {pushTest.message && (
+              <p style={{ fontSize: '12px', marginTop: '8px', color: pushTest.state === 'ok' ? 'var(--emerald)' : 'var(--accent-red)' }}>{pushTest.message}</p>
+            )}
           </div>
         </SettingRow>
 
@@ -535,6 +562,8 @@ const Settings = ({ onSwitchToPremium }) => {
           } },
           { icon: Trash2, label: 'Réinitialiser toutes les données', color: 'var(--accent-pink)', onClick: () => { if(window.confirm('Voulez-vous vraiment TOUT supprimer ?')) { resetData(); alert('Toutes les données ont été réinitialisées.'); } } },
           { icon: LogOut, label: 'Se déconnecter du compte', color: 'var(--text-light)', onClick: signOut },
+          { icon: FileText, label: 'Politique de confidentialité', color: 'var(--text-light)', onClick: () => window.open('/confidentialite.html', '_blank', 'noopener') },
+          { icon: UserX, label: 'Supprimer mon compte', color: 'var(--accent-red)', onClick: () => setShowDeleteAccount(true) },
         ].map((item, index, arr) => (
           <div key={index} onClick={item.onClick} style={{ padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: index === arr.length - 1 ? 'none' : '1px solid #F3F4F6', cursor: 'pointer' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -557,8 +586,10 @@ const Settings = ({ onSwitchToPremium }) => {
         ))}
       </div>
 
+      {showDeleteAccount && <DeleteAccountModal onClose={() => setShowDeleteAccount(false)} />}
+
       <div style={{ textAlign: 'center', marginTop: '40px', padding: '20px', opacity: 0.5 }}>
-        <p style={{ fontSize: '12px' }}>Dudukan v1.2.5 • Fait avec ❤️</p>
+        <p style={{ fontSize: '12px' }}>Dudukan v1.2.5</p>
       </div>
     </motion.div>
   );

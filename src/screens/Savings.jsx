@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { PiggyBank, Plus, Minus, TrendingUp, TrendingDown, History, ShieldCheck, Target } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import GoalsSection from '../components/GoalsSection';
+import TontineSection from '../components/TontineSection';
 
 const Savings = () => {
   const { savings, addToSavings, withdrawFromSavings, formatCurrency, allExpenses, allIncome } = useFinance();
@@ -151,6 +153,9 @@ const Savings = () => {
       </div>
 
       {/* History */}
+      <GoalsSection />
+      <TontineSection />
+
       <div style={{ marginTop: '32px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
           <History size={20} color="var(--text-light)" />

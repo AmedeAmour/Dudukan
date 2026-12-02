@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { useFinance } from '../context/FinanceContext';
-import { PlusCircle, MinusCircle, Check, X } from 'lucide-react';
+import { PlusCircle, MinusCircle, Check, Utensils, Car, Home, CreditCard, PiggyBank, AlertCircle, User, Info } from 'lucide-react';
+
+const ICONS = { Utensils, Car, Home, CreditCard, PiggyBank, AlertCircle, User };
+const QUICK_AMOUNTS = [500, 1000, 2000, 5000, 10000];
 import { motion, AnimatePresence } from 'framer-motion';
 
 const Expenses = () => {
@@ -99,28 +102,66 @@ const Expenses = () => {
               onChange={(e) => setAmount(e.target.value)}
               required
               autoFocus
+              style={{ fontSize: '28px', fontWeight: 800, textAlign: 'center' }}
             />
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
+              {QUICK_AMOUNTS.map(value => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setAmount(String((parseFloat(amount) || 0) + value))}
+                  style={{ flex: '1 0 28%', minHeight: '44px', borderRadius: '12px', border: '1.5px solid #E5E7EB', background: 'white', fontWeight: 700, fontSize: '15px', color: 'var(--navy)', cursor: 'pointer' }}
+                >
+                  +{value.toLocaleString('fr-FR')}
+                </button>
+              ))}
+              {amount && (
+                <button
+                  type="button"
+                  onClick={() => setAmount('')}
+                  style={{ flex: '1 0 28%', minHeight: '44px', borderRadius: '12px', border: 'none', background: '#F3F4F6', fontWeight: 600, fontSize: '14px', color: 'var(--text-light)', cursor: 'pointer' }}
+                >
+                  Effacer
+                </button>
+              )}
+            </div>
           </div>
 
           {type === 'expense' && (
             <div style={{ marginBottom: '20px' }}>
-              <label className="label">Catégorie</label>
-              <select 
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                style={{ 
-                  width: '100%', 
-                  padding: '14px', 
-                  borderRadius: '12px', 
-                  border: '1.5px solid #E5E7EB',
-                  fontSize: '16px',
-                  background: 'white'
-                }}
-              >
-                {categories.map(cat => (
-                  <option key={cat.id} value={cat.id}>{cat.name}</option>
-                ))}
-              </select>
+              <p className="label">Pour quoi ?</p>
+              <div role="radiogroup" aria-label="Catégorie" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                {categories.map(cat => {
+                  const Icon = ICONS[cat.icon] || Info;
+                  const selected = cat.id === categoryId;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setCategoryId(cat.id)}
+                      style={{
+                        minHeight: '84px',
+                        borderRadius: '16px',
+                        border: selected ? `2.5px solid var(${cat.color})` : '1.5px solid #E5E7EB',
+                        background: selected ? `var(${cat.color}-light)` : 'white',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                        padding: '8px 4px',
+                        cursor: 'pointer',
+                        color: 'var(--navy)',
+                      }}
+                    >
+                      <Icon size={26} color={`var(${cat.color})`} />
+                      <span style={{ fontSize: '12px', fontWeight: 600, lineHeight: 1.2, textAlign: 'center' }}>{cat.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 

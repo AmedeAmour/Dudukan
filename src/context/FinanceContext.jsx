@@ -1,3 +1,4 @@
+import { buildInsights } from "../insights/buildInsights";
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from './AuthContext';
 import { supabase } from '../supabaseClient';
@@ -46,6 +47,11 @@ export const FinanceProvider = ({ children }) => {
   const [lastActivity, setLastActivity] = useState(new Date().toISOString());
   const [notificationSchedule, setNotificationSchedule] = useState(DEFAULT_SCHEDULE);
   const [lastNotifiedDate, setLastNotifiedDate] = useState(null);
+  const [activityDays, setActivityDays] = useState([]);
+  // Phase 4: money lent to others, tontines and planned big expenses.
+  const [loans, setLoans] = useState([]);
+  const [tontines, setTontines] = useState([]);
+  const [goals, setGoals] = useState([]);
   const [isInitialized, setIsInitialized] = useState(false);
   const [dataLoadError, setDataLoadError] = useState(null);
   const [loadSource, setLoadSource] = useState('idle');
@@ -138,6 +144,10 @@ export const FinanceProvider = ({ children }) => {
     if (data.lastActivity) setLastActivity(data.lastActivity);
     if (data.notificationSchedule) setNotificationSchedule(data.notificationSchedule);
     if (data.lastNotifiedDate) setLastNotifiedDate(data.lastNotifiedDate);
+    if (Array.isArray(data.activityDays)) setActivityDays(data.activityDays);
+    setLoans(Array.isArray(data.loans) ? data.loans : []);
+    setTontines(Array.isArray(data.tontines) ? data.tontines : []);
+    setGoals(Array.isArray(data.goals) ? data.goals : []);
   };
 
   useEffect(() => {
@@ -158,6 +168,11 @@ export const FinanceProvider = ({ children }) => {
     setPeriodStart(new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString());
     setNotificationSchedule(DEFAULT_SCHEDULE);
     setLastNotifiedDate(null);
+    setActivityDays([]);
+    setLoans([]);
+    setTontines([]);
+    setGoals([]);
+    setActivityDays([]);
 
     if (!user) {
       setLoadSource('anonymous');
@@ -230,12 +245,12 @@ export const FinanceProvider = ({ children }) => {
   useEffect(() => {
     if (!user || !isInitialized || dataLoadError || loadSource === 'load_failed') return;
     if (!hasUserEditedRef.current) return;
-    const dataToSave = { salary, nextMonthSalary, extraIncome, expenses, debts, categories, onboarded, periodStart, currency, savings, lastActivity, notificationSchedule, lastNotifiedDate };
+    const dataToSave = { salary, nextMonthSalary, extraIncome, expenses, debts, categories, onboarded, periodStart, currency, savings, lastActivity, notificationSchedule, lastNotifiedDate, activityDays, loans, tontines, goals };
     if (loadSource === 'new_user' && isEmptyFinancialData(dataToSave)) return;
     localStorage.setItem(storageKey, JSON.stringify(dataToSave));
     const timeoutId = setTimeout(() => syncWithCloud(dataToSave), 2000);
     return () => clearTimeout(timeoutId);
-  }, [isInitialized, dataLoadError, loadSource, user, salary, nextMonthSalary, extraIncome, expenses, debts, categories, onboarded, periodStart, currency, savings, lastActivity, notificationSchedule, lastNotifiedDate]);
+  }, [isInitialized, dataLoadError, loadSource, user, salary, nextMonthSalary, extraIncome, expenses, debts, categories, onboarded, periodStart, currency, savings, lastActivity, notificationSchedule, lastNotifiedDate, activityDays, loans, tontines, goals]);
 
   const currentMonthExpenses = expenses.filter(e => new Date(e.date) >= new Date(periodStart));
   const currentMonthIncome = extraIncome.filter(i => i.date ? new Date(i.date) >= new Date(periodStart) : true);
@@ -256,7 +271,47 @@ export const FinanceProvider = ({ children }) => {
     }).format(amount);
   };
 
+  // Days (local yyyy-mm-dd) on which the user recorded something: feeds the streak.
+  const localDayKey = (date = new Date()) => {
+    const d = new Date(date);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  useEffect(() => {
+    if (!isInitialized || !hasUserEditedRef.current || !lastActivity) return;
+    const day = localDayKey(lastActivity);
+    setActivityDays(prev => (prev.includes(day) ? prev : [...prev, day].slice(-400)));
+  }, [lastActivity, isInitialized]);
+
+  const markNoSpendToday = () => {
+    markUserEdited();
+    setLastActivity(new Date().toISOString());
+  };
+
   const newId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+  // Generic list helpers for loans / tontines / goals.
+  const LIST_SETTERS = { loans: setLoans, tontines: setTontines, goals: setGoals };
+  const addItem = (kind, item) => {
+    const set = LIST_SETTERS[kind];
+    if (!set) return null;
+    markUserEdited();
+    const created = { ...item, id: newId(), createdAt: new Date().toISOString() };
+    set(prev => [...prev, created]);
+    return created;
+  };
+  const updateItem = (kind, id, changes) => {
+    const set = LIST_SETTERS[kind];
+    if (!set) return;
+    markUserEdited();
+    set(prev => prev.map(x => (x.id === id ? { ...x, ...(typeof changes === 'function' ? changes(x) : changes) } : x)));
+  };
+  const removeItem = (kind, id) => {
+    const set = LIST_SETTERS[kind];
+    if (!set) return;
+    markUserEdited();
+    set(prev => prev.filter(x => x.id !== id));
+  };
 
   // Accepts an optional `date` (ISO string or yyyy-mm-dd) so users can record an operation after the fact.
   const normalizeDate = (value) => {
@@ -415,7 +470,7 @@ export const FinanceProvider = ({ children }) => {
 
     // 0. Initial State Check
     if (totalIncomeValue === 0 && totalExpensesValue === 0) {
-      return { score: 50, projectedBalance: 0, insights: ["Bienvenue ! Enregistrez vos premiers revenus pour obtenir des conseils personnalisés."] };
+      return { score: 50, projectedBalance: 0, insights: buildInsights({ formatCurrency }) };
     }
 
     // 1. Balance check
@@ -438,7 +493,7 @@ export const FinanceProvider = ({ children }) => {
     if (totalIncomeValue > 0) {
       if (spendingRate > monthProgress + 0.2) {
         score -= 20;
-        insights.push(`Alerte Rythme : Vous dépensez trop vite (${Math.round(spendingRate * 100)}% du budget consommé à mi-chemin).`);
+        insights.push(`Alerte Rythme : Vous dépensez trop vite (${Math.round(spendingRate * 100)}% du budget déjà utilisé alors que le mois n'en est qu'à ${Math.round(monthProgress * 100)}%).`);
       }
     }
 
@@ -478,7 +533,7 @@ export const FinanceProvider = ({ children }) => {
     return { 
       score: Math.max(0, Math.min(100, score)), 
       projectedBalance: balanceValue, 
-      insights: insights.length > 0 ? insights : ["Analyse en cours... Continuez à noter vos transactions."] 
+      insights: buildInsights({ expenses, extraIncome, salary, savings, debts, categories, loans, tontines, goals, periodStart, totalIncome: totalIncomeValue, totalExpenses: totalExpensesValue, formatCurrency }),
     };
   };
 
@@ -495,7 +550,8 @@ export const FinanceProvider = ({ children }) => {
       daysRemaining: Math.max(1, new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() - new Date().getDate() + 1),
       resteAVivre: balanceValue > 0 ? Math.round(balanceValue / Math.max(1, new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() - new Date().getDate() + 1)) : 0,
       startNewPeriod, currency, setCurrency: setCurrencyTracked, formatCurrency, savings, setSavings: setSavingsTracked, addToSavings, withdrawFromSavings,
-      notificationSchedule, setNotificationSchedule: setNotificationScheduleTracked, lastNotifiedDate, setLastNotifiedDate,
+      notificationSchedule, setNotificationSchedule: setNotificationScheduleTracked, lastNotifiedDate, setLastNotifiedDate, activityDays, markNoSpendToday,
+      loans, tontines, goals, addItem, updateItem, removeItem,
       resetData: async () => { if (user) { try { await supabase.from('user_data').delete().eq('id', user.id); } catch (e) {} } localStorage.clear(); window.location.reload(); },
       getFinancialHealth
     }}>
