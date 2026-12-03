@@ -17,8 +17,9 @@ import BottomNav from './components/BottomNav';
 import NotificationObserver from './components/NotificationObserver';
 import AppLoader from './components/AppLoader';
 import AppLock from './components/AppLock';
+import OfflineBanner from './components/OfflineBanner';
 const Payment = lazy(() => import('./screens/Payment'));
-import { supabase } from './supabaseClient';
+import { supabase, withTimeout } from './supabaseClient';
 import { subscribeToPush } from './NotificationService';
 
 const DEFAULT_ADMIN_EMAILS = ['growpeak.agence@gmail.com'];
@@ -79,9 +80,15 @@ const MainAppContent = () => {
       return false;
     }
 
+    // Both checks run at the same time so a bad network costs one wait, not two.
+    const accessRequest = navigator.onLine === false
+      ? Promise.reject(new TypeError('Failed to fetch (offline)'))
+      : withTimeout(supabase.rpc('has_premium_access', { target_user_id: user.id }), 3000);
+    accessRequest.catch(() => {});
     let freshUser = user;
     try {
-      const { data: userResult } = await supabase.auth.getUser();
+      if (navigator.onLine === false) throw new TypeError('offline');
+      const { data: userResult } = await withTimeout(supabase.auth.getUser(), 3000);
       if (userResult?.user?.id === user.id) {
         freshUser = userResult.user;
       }
@@ -92,14 +99,26 @@ const MainAppContent = () => {
     // Never trust user_metadata: users can edit it via supabase.auth.updateUser.
     // app_metadata is only writable with the service role key.
     const hasLegacyAccess = freshUser?.app_metadata?.is_premium === true;
+    // Offline: reuse the last answer from the server (kept 7 days) so subscribers are not sent to the payment page.
+    const cacheKey = `dudukan_plus_access_${user.id}`;
+    const cached = () => {
+      try { const c = JSON.parse(localStorage.getItem(cacheKey) || 'null'); return Boolean(c?.access && Date.now() - c.at < 7 * 864e5); } catch { return false; }
+    };
     try {
-      const { data, error } = await supabase.rpc('has_premium_access', { target_user_id: user.id });
+      const { data, error } = await accessRequest;
+      if (error && /fetch|network/i.test(error.message || '')) {
+        const hasAccess = cached() || hasLegacyAccess;
+        setHasPremiumAccess(hasAccess);
+        return hasAccess;
+      }
       const hasAccess = (!error && data === true) || hasLegacyAccess;
+      if (!error) localStorage.setItem(cacheKey, JSON.stringify({ access: hasAccess, at: Date.now() }));
       setHasPremiumAccess(hasAccess);
       return hasAccess;
     } catch {
-      setHasPremiumAccess(hasLegacyAccess);
-      return hasLegacyAccess;
+      const hasAccess = cached() || hasLegacyAccess;
+      setHasPremiumAccess(hasAccess);
+      return hasAccess;
     }
   }, [user]);
 
@@ -235,6 +254,7 @@ const MainAppContent = () => {
 
   return (
     <div className="app-container">
+      <OfflineBanner />
       <NotificationObserver />
       {renderScreen()}
       {!(activeTab === 'plus' && plusAccess && !renewing) && <BottomNav activeTab={activeTab} setActiveTab={setActiveTab} />}

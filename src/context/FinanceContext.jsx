@@ -1,7 +1,7 @@
 import { buildInsights } from "../insights/buildInsights";
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from './AuthContext';
-import { supabase } from '../supabaseClient';
+import { supabase, withTimeout } from '../supabaseClient';
 
 const FinanceContext = createContext();
 
@@ -119,12 +119,20 @@ export const FinanceProvider = ({ children }) => {
     setNotificationSchedule(value);
   }, [markUserEdited]);
 
+  // Offline: changes made without network are kept on the phone and flagged, then sent when the network is back.
+  const pendingKey = user ? `dudukan_pending_sync_${user.id}` : null;
   const syncWithCloud = async (dataToSync) => {
     if (!user || !isInitialized || dataLoadError || loadSource === 'load_failed' || loadSource === 'local_after_cloud_error') return;
     if (loadSource === 'new_user' && isEmptyFinancialData(dataToSync)) return;
+    // Opened offline: never push before we know what the server holds (see reconcile below).
+    if (loadSource === 'offline') { localStorage.setItem(pendingKey, '1'); return; }
     try {
-      await supabase.from('user_data').upsert({ id: user.id, data: dataToSync, updated_at: new Date().toISOString() });
-    } catch (err) {}
+      const { error } = await supabase.from('user_data').upsert({ id: user.id, data: dataToSync, updated_at: new Date().toISOString() });
+      if (error) throw error;
+      localStorage.removeItem(pendingKey);
+    } catch (err) {
+      localStorage.setItem(pendingKey, '1');
+    }
   };
 
   const applyData = (data) => {
@@ -204,7 +212,11 @@ export const FinanceProvider = ({ children }) => {
       });
 
       try {
-        const { data: cloudRow, error } = await supabase.from('user_data').select('data, updated_at').eq('id', user.id).maybeSingle();
+        // With data already on the phone, do not keep the user waiting on a bad network.
+        const query = supabase.from('user_data').select('data, updated_at').eq('id', user.id).maybeSingle();
+        // The phone knows it has no network at all (airplane mode, data off): no need to wait.
+        if (bestLocalData && typeof navigator !== 'undefined' && navigator.onLine === false) throw new TypeError('offline');
+        const { data: cloudRow, error } = await (bestLocalData ? withTimeout(query, 3000) : query);
         if (error) throw error;
         if (cloudRow && cloudRow.data && Object.keys(cloudRow.data).length > 2) {
           const cloudTs = new Date(cloudRow.updated_at).getTime();
@@ -224,6 +236,14 @@ export const FinanceProvider = ({ children }) => {
         }
       } catch (err) {
         cloudLoadFailed = true;
+      }
+
+      // No network but this phone has the user's data: open the app with it (offline mode).
+      if (cloudLoadFailed && bestLocalData && isMeaningfulData(bestLocalData)) {
+        applyData(bestLocalData);
+        setLoadSource('offline');
+        setIsInitialized(true);
+        return;
       }
 
       if (cloudLoadFailed) {
@@ -255,6 +275,64 @@ export const FinanceProvider = ({ children }) => {
     const timeoutId = setTimeout(() => syncWithCloud(dataToSave), 2000);
     return () => clearTimeout(timeoutId);
   }, [isInitialized, dataLoadError, loadSource, user, salary, nextMonthSalary, extraIncome, expenses, debts, categories, onboarded, periodStart, currency, savings, lastActivity, notificationSchedule, lastNotifiedDate, activityDays, loans, tontines, goals, shop]);
+
+  // Back online: merge what was done offline with what the server holds, then send it.
+  // Lists are merged item by item (nothing added on either side is lost); for the rest, the most recent side wins.
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
+  const reconcilingRef = useRef(false);
+  const reconcile = useCallback(async () => {
+    if (!user || reconcilingRef.current) return;
+    const pending = localStorage.getItem(pendingKey) === '1';
+    if (loadSource !== 'offline' && !pending) return;
+    reconcilingRef.current = true;
+    try {
+      const { data: cloudRow, error } = await supabase.from('user_data').select('data, updated_at').eq('id', user.id).maybeSingle();
+      if (error) return;
+      let local = null;
+      try { local = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch { local = null; }
+      const cloud = cloudRow?.data && Object.keys(cloudRow.data).length > 2 ? cloudRow.data : null;
+
+      if (!pending || !local) {
+        if (cloud) applyData(cloud);
+        setLoadSource('cloud');
+        return;
+      }
+      const localNewer = !cloud || new Date(local.lastActivity || 0).getTime() >= new Date(cloudRow.updated_at).getTime();
+      const base = localNewer ? { ...(cloud || {}), ...local } : { ...local, ...cloud };
+      const mergeList = (key) => {
+        const a = Array.isArray(cloud?.[key]) ? cloud[key] : [];
+        const b = Array.isArray(local[key]) ? local[key] : [];
+        const map = new Map();
+        (localNewer ? [...a, ...b] : [...b, ...a]).forEach((x) => { if (x && x.id !== undefined) map.set(x.id, x); });
+        const noId = [...a, ...b].filter((x) => x && x.id === undefined);
+        return [...map.values(), ...noId];
+      };
+      ['expenses', 'extraIncome', 'debts', 'loans', 'tontines', 'goals', 'shop'].forEach((k) => { base[k] = mergeList(k); });
+
+      const { error: upErr } = await supabase.from('user_data').upsert({ id: user.id, data: base, updated_at: new Date().toISOString() });
+      if (upErr) return;
+      localStorage.setItem(storageKey, JSON.stringify(base));
+      localStorage.removeItem(pendingKey);
+      applyData(base);
+      setLoadSource('cloud');
+    } catch {
+      // Still offline: try again later.
+    } finally {
+      reconcilingRef.current = false;
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, loadSource, pendingKey, storageKey]);
+
+  useEffect(() => {
+    const goOnline = () => { setOnline(true); reconcile(); };
+    const goOffline = () => setOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    // navigator.onLine is not always reliable: also retry regularly while something is waiting.
+    const t = setInterval(() => { if (loadSource === 'offline' || localStorage.getItem(pendingKey) === '1') reconcile(); }, 20000);
+    if (isInitialized) reconcile();
+    return () => { window.removeEventListener('online', goOnline); window.removeEventListener('offline', goOffline); clearInterval(t); };
+  }, [reconcile, isInitialized, loadSource, pendingKey]);
 
   const currentMonthExpenses = expenses.filter(e => new Date(e.date) >= new Date(periodStart));
   const currentMonthIncome = extraIncome.filter(i => i.date ? new Date(i.date) >= new Date(periodStart) : true);
@@ -544,7 +622,7 @@ export const FinanceProvider = ({ children }) => {
   return (
     <FinanceContext.Provider value={{
       isInitialized, salary, setSalary: setSalaryTracked, nextMonthSalary, setNextMonthSalary: setNextMonthSalaryTracked,
-      dataLoadError, loadSource,
+      dataLoadError, loadSource, offline: loadSource === 'offline' || !online,
       extraIncome: currentMonthIncome, allIncome: extraIncome, addIncome, periodStart, 
       expenses: currentMonthExpenses, allExpenses: expenses, addExpense, updateTransaction, deleteTransaction,
       allTransactions: [...expenses.map(e => ({ ...e, type: 'expense' })), ...extraIncome.map(i => ({ ...i, type: 'income' }))].sort((a, b) => new Date(b.date) - new Date(a.date)),
