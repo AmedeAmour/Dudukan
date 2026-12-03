@@ -2,25 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../supabaseClient';
 import { DEFAULT_PLUS_PLAN, normalizePlusPlan } from '../config/plusPlan';
-import {
-  ArrowLeft,
-  BarChart3,
-  Layers,
-  Lock,
-  PiggyBank,
-  ShieldCheck,
-  Sparkles,
-  Zap
-} from 'lucide-react';
+import { ArrowLeft, Lock, ShieldCheck, CheckCircle2, MessageCircle, Wallet, Target, FileText } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-
-const FEDAPAY_METHODS = [
-  { id: 'wave', label: 'Wave' },
-  { id: 'orange', label: 'Orange Money' },
-  { id: 'mtn', label: 'MTN' },
-  { id: 'moov', label: 'Moov Money' },
-  { id: 'card', label: 'Carte bancaire' },
-];
 
 const PAYMENT_ACCESS_POLL_INTERVAL_MS = 2000;
 const PAYMENT_ACCESS_POLL_ATTEMPTS = 15;
@@ -38,7 +21,6 @@ const Payment = ({
   const [processingStatus, setProcessingStatus] = useState('');
   const [paymentError, setPaymentError] = useState('');
   const [plusPlan, setPlusPlan] = useState(DEFAULT_PLUS_PLAN);
-  const [selectedMethod, setSelectedMethod] = useState('wave');
   const [confirmationCheckActive, setConfirmationCheckActive] = useState(false);
 
   useEffect(() => {
@@ -71,30 +53,10 @@ const Payment = ({
   }, [plusPlan]);
 
   const premiumFeatures = [
-    {
-      icon: ShieldCheck,
-      title: 'Coach clair',
-      desc: 'Un tableau de bord simple pour suivre maison, terrain, mariage, enfants, business ou dettes.',
-      color: 'var(--accent-blue)'
-    },
-    {
-      icon: Zap,
-      title: 'Effort du mois',
-      desc: 'Dudukan estime combien mettre de côté selon vos objectifs, vos délais et votre rythme.',
-      color: 'var(--emerald)'
-    },
-    {
-      icon: Layers,
-      title: 'Répartition guidée',
-      desc: 'Votre épargne va vers les projets les plus urgents ou les plus importants.',
-      color: 'var(--accent-pink)'
-    },
-    {
-      icon: BarChart3,
-      title: 'Score du plan',
-      desc: "Un repère facile à lire pour savoir si ça avance bien ou s'il faut ajuster doucement.",
-      color: 'var(--accent-orange)'
-    }
+    { icon: MessageCircle, title: 'Un coach qui répond', desc: 'Posez vos questions : « Puis-je acheter ceci ? », « Comment finir le mois ? ». Il répond avec vos vrais chiffres.' },
+    { icon: Target, title: 'Des projets suivis', desc: 'Moto, terrain, construction, loyer : combien mettre chaque mois, et une alerte si un projet prend du retard.' },
+    { icon: Wallet, title: 'Le financement en un clic', desc: 'Votre épargne est répartie automatiquement selon l’urgence, ou comme vous le décidez.' },
+    { icon: FileText, title: 'Une analyse chaque jour', desc: 'Ce que vous pouvez dépenser aujourd’hui, ce qui est à payer, et la dépense à surveiller.' },
   ];
 
   const returnStatus = paymentReturnInfo?.status;
@@ -203,7 +165,7 @@ const Payment = ({
         Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ selectedMethod }),
+      body: JSON.stringify({}),
     });
     const data = await response.json();
     return { response, data };
@@ -262,635 +224,126 @@ const Payment = ({
     }
   };
 
+  const BackButton = () => (
+    <button type="button" aria-label="Retour" onClick={onBack}
+      style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--white)', border: 'none', boxShadow: 'var(--shadow-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--navy)', flexShrink: 0 }}>
+      <ArrowLeft size={20} />
+    </button>
+  );
+
   return (
-    <div className="app-container payment-screen" style={{
-      padding: '18px 18px 40px',
-      background:
-        'linear-gradient(180deg, rgba(59,130,246,0.08) 0%, rgba(248,249,250,0) 240px), var(--bg-main)'
-    }}>
+    <div className="app-container payment-screen free-screen" style={{ padding: '24px 20px 40px' }}>
       <AnimatePresence mode="wait">
         {paymentStep === 'selection' && (
-          <motion.div
-            key="selection"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -15 }}
-          >
-            <button
-              onClick={onBack}
-              className="payment-back-button"
-              style={{
-                background: 'none',
-                border: 'none',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '10px',
-                color: 'var(--navy)',
-                marginBottom: '18px',
-                cursor: 'pointer',
-                fontWeight: '800',
-                fontFamily: 'Outfit, sans-serif'
-              }}
-            >
-              <span style={{
-                width: '34px',
-                height: '34px',
-                borderRadius: '50%',
-                backgroundColor: 'var(--white)',
-                border: '1px solid rgba(26,43,72,0.08)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: 'var(--shadow-soft)'
-              }}>
-                <ArrowLeft size={17} strokeWidth={2.5} />
-              </span>
-              Retour
-            </button>
-
-            <section className="card payment-hero-card" style={{
-              padding: '24px',
-              marginBottom: '18px',
-              border: 'none',
-              background: 'linear-gradient(135deg, #0B4DBA 0%, #1677E8 58%, #4DA3FF 100%)',
-              boxShadow: '0 18px 34px rgba(22, 119, 232, 0.28)',
-              overflow: 'hidden',
-              position: 'relative',
-              color: 'white'
-            }}>
-              <div className="payment-hero-orb" style={{
-                position: 'absolute',
-                top: '-28px',
-                right: '-18px',
-                width: '112px',
-                height: '112px',
-                borderRadius: '50%',
-                background: 'rgba(255,255,255,0.18)'
-              }} />
-
-              <div className="payment-hero-content" style={{ position: 'relative', zIndex: 1 }}>
-                <div className="payment-hero-badge" style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '7px',
-                  color: '#DBEAFE',
-                  fontSize: '12px',
-                  fontWeight: 900,
-                  marginBottom: '12px'
-                }}>
-                  <ShieldCheck size={15} />
-                  {plusPlan.badge}
-                </div>
-
-                <h1 className="font-outfit payment-hero-title" style={{
-                  color: 'white',
-                  fontSize: '28px',
-                  lineHeight: 1.05,
-                  fontWeight: 900,
-                  marginBottom: '10px'
-                }}>
-                  {plusPlan.headline}
-                </h1>
-
-                <p className="payment-hero-subtitle" style={{
-                  color: 'rgba(255,255,255,0.86)',
-                  fontSize: '14px',
-                  lineHeight: 1.55,
-                  margin: 0,
-                  maxWidth: '360px',
-                  fontWeight: 600
-                }}>
-                  {plusPlan.subtitle}
-                </p>
+          <motion.div key="selection" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <header style={{ marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <BackButton />
+              <div style={{ flex: 1 }}>
+                <h1 style={{ fontSize: '24px' }}>Dudukan Plus</h1>
+                <p style={{ color: 'var(--text-light)', fontSize: '14px' }}>Votre coach et vos projets</p>
               </div>
-            </section>
+            </header>
 
-            <section className="card payment-pricing-card" style={{
-              padding: '18px',
-              marginBottom: '18px',
-              border: '1px solid rgba(255, 255, 255, 0.22)',
-              background: 'linear-gradient(145deg, #10233F 0%, #173B66 55%, #0F2748 100%)',
-              boxShadow: '0 20px 42px rgba(15, 35, 68, 0.18)',
-              borderRadius: 'var(--radius-md)',
-              position: 'relative',
-              overflow: 'hidden'
-            }}>
-              <div className="payment-price-regular" style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px',
-                marginBottom: '12px',
-                padding: '11px 12px',
-                borderRadius: '14px',
-                background: 'rgba(255, 255, 255, 0.08)',
-                border: '1px solid rgba(255, 255, 255, 0.12)'
-              }}>
-                <span style={{
-                  color: 'rgba(232, 240, 255, 0.78)',
-                  fontSize: '12px',
-                  fontWeight: 900,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em'
-                }}>
-                  {plusPlan.normalPriceLabel}
-                </span>
-                <span className="font-outfit payment-old-price" style={{
-                  color: '#FFFFFF',
-                  fontSize: '18px',
-                  fontWeight: 900,
-                  textDecoration: 'line-through',
-                  textDecorationThickness: '2px',
-                  textDecorationColor: 'rgba(252, 211, 77, 0.82)'
-                }}>
-                  {formatPlanAmount(plusPlan.originalAmount)}
-                </span>
+            <div className="card" style={{ background: 'var(--white)', border: '1.5px solid #F3F4F6' }}>
+              <p style={{ fontSize: '14px', color: 'var(--text-light)', marginBottom: '4px' }}>{plusPlan.badge}</p>
+              <h2 style={{ fontSize: '20px', color: 'var(--navy)', lineHeight: 1.3, marginBottom: '6px' }}>{plusPlan.headline}</h2>
+              <p style={{ fontSize: '13px', color: 'var(--text-light)', lineHeight: 1.5 }}>{plusPlan.subtitle}</p>
+              <div style={{ height: '1px', background: '#F3F4F6', margin: '14px 0' }} />
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' }}>
+                <span className="free-money" style={{ fontSize: '30px', color: 'var(--navy)', fontWeight: 700, lineHeight: 1.15 }}>{formatPlanAmount(plusPlan.amount)}</span>
+                {savingsAmount > 0 && (
+                  <span style={{ fontSize: '14px', color: 'var(--text-light)', textDecoration: 'line-through' }}>{formatPlanAmount(plusPlan.originalAmount)}</span>
+                )}
               </div>
+              <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--plus)', marginTop: '6px' }}>{plusPlan.offerLabel}</p>
+            </div>
 
-              <div className="payment-price-panel" style={{
-                background: 'linear-gradient(180deg, #FFFFFF 0%, #F7FBFF 100%)',
-                border: '1px solid rgba(255, 255, 255, 0.72)',
-                borderRadius: 'var(--radius-md)',
-                padding: '16px',
-                color: 'var(--navy)',
-                boxShadow: '0 16px 28px rgba(4, 16, 35, 0.16)'
-              }}>
-                  <PiggyBank className="payment-offer-watermark" size={116} strokeWidth={1.8} aria-hidden="true" />
-                  <div className="payment-offer-row" style={{
-                    display: 'flex',
-                    alignItems: 'flex-end',
-                    justifyContent: 'space-between',
-                    gap: '14px',
-                    flexWrap: 'wrap'
-                  }}>
-                    <div className="payment-offer-main">
-                      <span style={{
-                        display: 'block',
-                        color: 'var(--accent-blue)',
-                        fontSize: '12px',
-                        fontWeight: 900,
-                        marginBottom: '4px'
-                      }}>
-                        {plusPlan.offerLabel}
-                      </span>
-                      <strong className="font-outfit payment-main-price" style={{
-                        display: 'block',
-                        color: 'var(--navy)',
-                        fontSize: '36px',
-                        lineHeight: 1,
-                        letterSpacing: '0',
-                        fontWeight: 900,
-                        textShadow: 'none'
-                      }}>
-                        {formatPlanAmount(plusPlan.amount)}
-                      </strong>
+            <div className="card free-hero-card" style={{ background: 'var(--navy)', color: 'white', border: 'none', position: 'relative', overflow: 'hidden' }}>
+              <div style={{ position: 'relative', zIndex: 1 }}>
+                <span style={{ display: 'block', fontSize: '12px', opacity: 0.8, marginBottom: '12px' }}>Ce que vous obtenez</span>
+                {premiumFeatures.map((feat, i) => {
+                  const IconComponent = feat.icon;
+                  return (
+                    <div key={feat.title} style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', marginBottom: i < premiumFeatures.length - 1 ? '16px' : 0 }}>
+                      <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(255,255,255,0.1)', color: 'var(--plus-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <IconComponent size={18} />
+                      </div>
+                      <div>
+                        <p style={{ fontWeight: 600, color: 'white', fontSize: '15px', marginBottom: '2px' }}>{feat.title}</p>
+                        <p style={{ fontSize: '13px', lineHeight: 1.5, opacity: 0.85 }}>{feat.desc}</p>
+                      </div>
                     </div>
-
-                    <div className="payment-savings-badge" style={{
-                      background: 'linear-gradient(180deg, #ECFDF5 0%, #DFF8EC 100%)',
-                      color: '#047857',
-                      border: '1px solid rgba(16, 185, 129, 0.18)',
-                      borderRadius: 'var(--radius-sm)',
-                      padding: '9px 10px',
-                      textAlign: 'right',
-                      boxShadow: '0 8px 18px rgba(16, 185, 129, 0.12)'
-                    }}>
-                      <span style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#059669' }}>
-                        {plusPlan.savingsLabel}
-                      </span>
-                      <strong className="font-outfit payment-savings-amount" style={{ display: 'block', fontSize: '18px', lineHeight: 1.1, color: '#064E3B' }}>
-                        {formatPlanAmount(savingsAmount)}
-                      </strong>
-                    </div>
-                  </div>
-
-                  <p className="payment-note" style={{
-                    color: 'var(--text-light)',
-                    fontSize: '12px',
-                    lineHeight: 1.45,
-                    margin: '12px 0 0',
-                    fontWeight: 700
-                  }}>
-                    {plusPlan.paymentNote}
-                  </p>
-                </div>
-            </section>
-
-            <section className="payment-feature-grid" style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: '10px',
-              marginBottom: '18px'
-            }}>
-              {premiumFeatures.map((feat) => {
-                const IconComponent = feat.icon;
-                return (
-                  <div key={feat.title} className="card payment-feature-card" style={{
-                    margin: 0,
-                    padding: '14px',
-                    borderRadius: 'var(--radius-md)',
-                    minHeight: '138px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '10px'
-                  }}>
-                    <div style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '50%',
-                      backgroundColor: `${feat.color}15`,
-                      color: feat.color,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0
-                    }}>
-                      <IconComponent size={18} />
-                    </div>
-                    <div className="payment-feature-content">
-                      <h3 className="font-outfit" style={{
-                        fontSize: '14px',
-                        lineHeight: 1.15,
-                        fontWeight: 800,
-                        color: 'var(--navy)',
-                        marginBottom: '5px'
-                      }}>
-                        {feat.title}
-                      </h3>
-                      <p style={{
-                        fontSize: '11px',
-                        lineHeight: 1.45,
-                        color: 'var(--text-light)'
-                      }}>
-                        {feat.desc}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </section>
+                  );
+                })}
+              </div>
+              <div style={{ position: 'absolute', right: '-20px', bottom: '-20px', width: '120px', height: '120px', background: 'rgba(255,255,255,0.05)', borderRadius: '50%' }} />
+            </div>
 
             {canPreviewPlus && (
-              <section className="card" style={{
-                padding: '15px',
-                marginBottom: '18px',
-                border: '1.5px dashed rgba(59, 130, 246, 0.35)',
-                background: 'rgba(59, 130, 246, 0.06)',
-                borderRadius: 'var(--radius-md)'
-              }}>
-                <p style={{
-                  margin: '0 0 12px',
-                  color: 'var(--navy)',
-                  fontSize: '13px',
-                  lineHeight: 1.5,
-                  fontWeight: 700
-                }}>
-                  Aperçu local : regardez Dudukan Plus sans paiement pendant la préparation du paiement.
-                </p>
-                <button
-                  type="button"
-                  onClick={onPreviewPlus}
-                  className="btn-secondary"
-                  style={{
-                    width: '100%',
-                    border: 'none',
-                    background: 'var(--accent-blue)',
-                    color: 'white',
-                    justifyContent: 'center',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px'
-                  }}
-                >
-                  <Sparkles size={18} /> Voir Dudukan Plus maintenant
-                </button>
-              </section>
+              <div className="card" style={{ background: 'var(--plus-light)', border: '1.5px dashed var(--plus)' }}>
+                <p style={{ fontSize: '13px', lineHeight: 1.5, marginBottom: '12px' }}>Aperçu local : voir Dudukan Plus sans payer, pendant les tests.</p>
+                <button type="button" onClick={onPreviewPlus} className="btn-secondary">Voir Dudukan Plus maintenant</button>
+              </div>
             )}
 
-            <section className="card payment-checkout-card" style={{ padding: '18px', borderRadius: 'var(--radius-md)' }}>
-              <div style={{ marginBottom: '14px' }}>
-                <h2 className="font-outfit" style={{
-                  fontSize: '18px',
-                  fontWeight: 900,
-                  color: 'var(--navy)',
-                  marginBottom: '4px'
-                }}>
-                  Paiement Dudukan Plus
-                </h2>
-                <p style={{ color: 'var(--text-light)', fontSize: '13px', lineHeight: 1.5 }}>
-                  Choisissez votre moyen préféré. Le paiement se termine sur une page sécurisée.
-                </p>
-              </div>
+            <div className="card">
+              <h3 style={{ fontSize: '17px', marginBottom: '4px' }}>Paiement</h3>
+              <p style={{ color: 'var(--text-light)', fontSize: '13px', lineHeight: 1.5, marginBottom: '14px' }}>
+                Vous choisirez votre moyen de paiement (Wave, Orange Money, MTN, Moov, carte) sur la page sécurisée de FedaPay.
+              </p>
 
               {paymentError && (
-                <div className="payment-security-note" style={{
-                  padding: '12px 14px',
-                  background: 'var(--accent-red-light)',
-                  color: 'var(--accent-red)',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: '13px',
-                  fontWeight: 700,
-                  marginBottom: '14px'
-                }}>
-                  {paymentError}
-                </div>
+                <p style={{ padding: '12px 14px', background: 'var(--accent-red-light)', color: 'var(--accent-red)', borderRadius: '12px', fontSize: '13px', fontWeight: 600, marginBottom: '14px' }}>{paymentError}</p>
               )}
-
               {returnNotice && !paymentError && (
-                <div className="payment-summary-box" style={{
-                  padding: '12px 14px',
-                  background: 'rgba(59, 130, 246, 0.08)',
-                  color: 'var(--navy)',
-                  border: '1px solid rgba(59, 130, 246, 0.16)',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: '13px',
-                  fontWeight: 700,
-                  lineHeight: 1.45,
-                  marginBottom: '14px'
-                }}>
-                  {confirmationCheckActive ? 'Nous verifions automatiquement la confirmation du paiement...' : returnNotice}
-                </div>
+                <p style={{ padding: '12px 14px', background: 'var(--plus-light)', color: 'var(--navy)', borderRadius: '12px', fontSize: '13px', lineHeight: 1.45, marginBottom: '14px' }}>
+                  {confirmationCheckActive ? 'Nous vérifions automatiquement la confirmation du paiement…' : returnNotice}
+                </p>
               )}
 
-              <motion.form
-                onSubmit={handlePaymentSubmit}
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-              >
-                <div style={{
-                  border: '1.5px solid rgba(26,43,72,0.08)',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '14px',
-                  background: 'var(--white)',
-                  marginBottom: '14px'
-                }}>
-                  <div className="payment-summary-header" style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: '14px',
-                    alignItems: 'center',
-                    marginBottom: '12px'
-                  }}>
-                    <div className="payment-summary-amount">
-                      <span style={{
-                        display: 'block',
-                        color: 'var(--text-light)',
-                        fontSize: '11px',
-                        fontWeight: 800,
-                        marginBottom: '3px'
-                      }}>
-                        Montant a payer
-                      </span>
-                      <strong className="font-outfit" style={{
-                        color: 'var(--navy)',
-                        fontSize: '24px',
-                        lineHeight: 1,
-                        fontWeight: 900
-                      }}>
-                        {formatPlanAmount(plusPlan.amount)}
-                      </strong>
-                    </div>
-                    <span className="payment-secure-pill" style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '8px 10px',
-                      borderRadius: '999px',
-                      background: 'rgba(16, 185, 129, 0.1)',
-                      color: 'var(--emerald)',
-                      fontSize: '11px',
-                      fontWeight: 900,
-                      whiteSpace: 'nowrap'
-                    }}>
-                      <Lock size={13} /> Sécurisé
-                    </span>
-                  </div>
-
-                  <div className="payment-method-list" style={{ display: 'flex', flexWrap: 'wrap', gap: '7px' }}>
-                    {FEDAPAY_METHODS.map((method) => {
-                      const isSelected = selectedMethod === method.id;
-                      return (
-                      <button key={method.id} type="button" aria-pressed={isSelected} onClick={() => setSelectedMethod(method.id)} style={{
-                        padding: '7px 9px',
-                        borderRadius: '999px',
-                        background: isSelected ? 'rgba(59, 130, 246, 0.12)' : 'rgba(26,43,72,0.04)',
-                        color: isSelected ? 'var(--accent-blue)' : 'var(--text-light)',
-                        fontSize: '11px',
-                        fontWeight: 800,
-                        border: isSelected ? '1px solid rgba(59, 130, 246, 0.25)' : '1px solid transparent',
-                        cursor: 'pointer',
-                        fontFamily: 'Inter, sans-serif'
-                      }}>
-                        {method.label}
-                      </button>
-                    );
-                    })}
-                  </div>
+              <form onSubmit={handlePaymentSubmit}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', marginBottom: '12px' }}>
+                  <span style={{ fontSize: '14px', color: 'var(--text-light)' }}>Montant à payer</span>
+                  <strong className="free-money" style={{ fontSize: '20px', color: 'var(--navy)' }}>{formatPlanAmount(plusPlan.amount)}</strong>
                 </div>
 
-                <div className="payment-privacy-note" style={{
-                  padding: '13px 14px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'rgba(16, 185, 129, 0.08)',
-                  color: 'var(--navy)',
-                  fontSize: '12px',
-                  lineHeight: 1.5,
-                  marginBottom: '16px',
-                  fontWeight: 700,
-                  display: 'flex',
-                  gap: '10px',
-                  alignItems: 'flex-start'
-                }}>
-                  <Lock size={16} color="var(--emerald)" style={{ flexShrink: 0, marginTop: 1 }} />
-                  <span>Dudukan ne garde jamais vos informations sensibles. Le choix du moyen de paiement et la confirmation se font sur une page de paiement sécurisée.</span>
-                </div>
-
-                <button
-                  type="submit"
-                  className="btn-primary"
-                  style={{
-                    marginTop: '2px',
-                    backgroundColor: 'var(--accent-blue)'
-                  }}
-                >
-                  <Lock size={18} />
-                  <span className="payment-submit-full">Continuer le paiement - {formatPlanAmount(plusPlan.amount)}</span>
-                  <span className="payment-submit-short">Continuer - {formatPlanAmount(plusPlan.amount)}</span>
+                <button type="submit" className="btn-primary" style={{ background: 'var(--plus)' }}>
+                  <Lock size={17} /> Payer {formatPlanAmount(plusPlan.amount)}
                 </button>
-              </motion.form>
-            </section>
+              </form>
 
-            <div className="payment-trust-grid" style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: '10px',
-              marginTop: '14px'
-            }}>
-              {[
-                { icon: Lock, label: 'Paiement chiffré' },
-                { icon: ShieldCheck, label: 'Accès après confirmation' }
-              ].map((item) => {
-                const IconComponent = item.icon;
-                return (
-                  <div key={item.label} style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '7px',
-                    padding: '10px',
-                    borderRadius: 'var(--radius-sm)',
-                    background: 'rgba(26,43,72,0.04)',
-                    color: 'var(--text-light)',
-                    fontSize: '11px',
-                    fontWeight: 800
-                  }}>
-                    <IconComponent size={13} />
-                    {item.label}
-                  </div>
-                );
-              })}
+              <p style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', fontSize: '12px', color: 'var(--text-light)', lineHeight: 1.5, marginTop: '14px' }}>
+                <ShieldCheck size={15} color="var(--emerald)" style={{ flexShrink: 0, marginTop: 1 }} />
+                <span>{plusPlan.paymentNote || 'Dudukan ne garde jamais vos informations de paiement. Votre accès s’active dès la confirmation.'}</span>
+              </p>
             </div>
           </motion.div>
         )}
 
         {paymentStep === 'processing' && (
-          <motion.div
-            key="processing"
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 1.04 }}
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '60px 20px',
-              textAlign: 'center',
-              minHeight: '80vh'
-            }}
-          >
-            <div style={{ position: 'relative', width: '104px', height: '104px', marginBottom: '32px' }}>
-              <div style={{
-                position: 'absolute',
-                inset: 0,
-                border: '7px solid rgba(26, 43, 72, 0.08)',
-                borderRadius: '50%'
-              }} />
-              <motion.div
-                animate={{ rotate: 360 }}
-                transition={{ repeat: Infinity, duration: 1.4, ease: 'linear' }}
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  border: '7px solid transparent',
-                  borderTop: '7px solid var(--accent-blue)',
-                  borderRadius: '50%'
-                }}
-              />
-              <div style={{
-                position: 'absolute',
-                inset: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--navy)'
-              }}>
-                <ShieldCheck size={36} />
-              </div>
+          <motion.div key="processing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', minHeight: '80vh' }}>
+            <div style={{ position: 'relative', width: 80, height: 80, marginBottom: '24px' }}>
+              <div style={{ position: 'absolute', inset: 0, border: '5px solid var(--plus-light)', borderRadius: '50%' }} />
+              <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1.2, ease: 'linear' }}
+                style={{ position: 'absolute', inset: 0, border: '5px solid transparent', borderTopColor: 'var(--plus)', borderRadius: '50%' }} />
             </div>
-
-            <h2 className="font-outfit" style={{ fontSize: '22px', fontWeight: 900, color: 'var(--navy)', marginBottom: '12px' }}>
-              Préparation du paiement
-            </h2>
-            <p style={{ color: 'var(--text-light)', fontSize: '14px', maxWidth: '310px', margin: '0 auto', lineHeight: 1.6 }}>
-              {processingStatus}
-            </p>
-            <div style={{
-              marginTop: '34px',
-              padding: '12px 16px',
-              backgroundColor: 'rgba(16, 185, 129, 0.08)',
-              borderRadius: 'var(--radius-sm)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              color: 'var(--text-light)',
-              fontSize: '12px',
-              fontWeight: 800
-            }}>
-              <Lock size={14} color="var(--emerald)" />
-              Paiement sécurisé
-            </div>
+            <h2 style={{ fontSize: '20px', marginBottom: '8px' }}>Préparation du paiement</h2>
+            <p style={{ color: 'var(--text-light)', fontSize: '14px', maxWidth: '300px', lineHeight: 1.55 }}>{processingStatus}</p>
           </motion.div>
         )}
 
         {paymentStep === 'success' && (
-          <motion.div
-            key="success"
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '60px 20px',
-              textAlign: 'center',
-              minHeight: '85vh'
-            }}
-          >
-            <motion.div
-              initial={{ scale: 0.5, rotate: -30 }}
-              animate={{ scale: [0.5, 1.15, 1], rotate: 0 }}
-              transition={{ duration: 0.6, ease: 'easeOut' }}
-              style={{
-                width: '96px',
-                height: '96px',
-                borderRadius: '50%',
-                backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                border: '1.5px solid rgba(16, 185, 129, 0.25)',
-                color: 'var(--emerald)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: '28px'
-              }}
-            >
-              <ShieldCheck size={44} />
-            </motion.div>
-
-            <span className="badge" style={{
-              backgroundColor: 'var(--emerald-light)',
-              color: 'var(--emerald)',
-              textTransform: 'uppercase',
-              fontSize: '10px',
-              fontWeight: 800,
-              padding: '4px 14px',
-              letterSpacing: '0'
-            }}>
-              Accès activé à vie
-            </span>
-
-            <h1 className="font-outfit" style={{ fontSize: '32px', fontWeight: 900, color: 'var(--navy)', marginTop: '16px', marginBottom: '12px' }}>
-              Bienvenue sur Dudukan Plus !
-            </h1>
-
-            <p style={{ color: 'var(--text-light)', fontSize: '15px', maxWidth: '340px', margin: '0 auto 36px', lineHeight: 1.55 }}>
-              C'est bon. Vous pouvez maintenant planifier vos projets avec un coach plus clair, plus complet et plus rassurant.
+          <motion.div key="success" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', minHeight: '80vh' }}>
+            <div style={{ width: 80, height: 80, borderRadius: '50%', background: 'var(--emerald-light)', color: 'var(--emerald)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px' }}>
+              <CheckCircle2 size={40} />
+            </div>
+            <h1 style={{ fontSize: '24px', marginBottom: '10px' }}>Bienvenue sur Dudukan Plus</h1>
+            <p style={{ color: 'var(--text-light)', fontSize: '14px', maxWidth: '320px', lineHeight: 1.55, marginBottom: '28px' }}>
+              Votre accès est activé. Votre coach et vos projets vous attendent.
             </p>
-
-            <button
-              onClick={handleFinish}
-              className="btn-primary"
-              style={{
-                backgroundColor: 'var(--emerald)',
-                boxShadow: '0 8px 24px rgba(16, 185, 129, 0.25)',
-                width: '100%',
-                maxWidth: '300px'
-              }}
-            >
-              Découvrir Dudukan Plus <Sparkles size={18} />
-            </button>
+            <button onClick={handleFinish} className="btn-primary" style={{ background: 'var(--plus)', maxWidth: '300px' }}>Ouvrir Dudukan Plus</button>
           </motion.div>
         )}
       </AnimatePresence>

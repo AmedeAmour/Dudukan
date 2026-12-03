@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, lazy, Suspense } from 'react';
 import { FinanceProvider, useFinance } from './context/FinanceContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Dashboard from './screens/Dashboard';
+import Plus from './screens/Plus';
 import Budget from './screens/Budget';
 import Expenses from './screens/Expenses';
 import Debts from './screens/Debts';
@@ -13,7 +14,6 @@ const Admin = lazy(() => import('./screens/Admin'));
 import BottomNav from './components/BottomNav';
 import NotificationObserver from './components/NotificationObserver';
 import AppLoader from './components/AppLoader';
-const PremiumApp = lazy(() => import('./premium/PremiumApp'));
 const Payment = lazy(() => import('./screens/Payment'));
 import { supabase } from './supabaseClient';
 import { subscribeToPush } from './NotificationService';
@@ -60,7 +60,7 @@ const MainAppContent = () => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('action') === 'add') return 'expenses';
     const tab = params.get('tab');
-    return ['budget', 'expenses', 'debts', 'savings'].includes(tab) ? tab : 'dashboard';
+    return ['budget', 'expenses', 'debts', 'savings', 'plus'].includes(tab) ? tab : 'dashboard';
   });
   const [appMode, setAppMode] = useState('free');
   const [hasPremiumAccess, setHasPremiumAccess] = useState(false);
@@ -98,9 +98,8 @@ const MainAppContent = () => {
   }, [user]);
 
   useEffect(() => {
-    if (profile?.app_mode) {
-      setAppMode(profile.app_mode);
-    }
+    // Users who last used the old Plus app land directly on the Plus tab.
+    if (profile?.app_mode === 'premium') setActiveTab('plus');
   }, [profile]);
 
   useEffect(() => {
@@ -134,7 +133,7 @@ const MainAppContent = () => {
     if (!paymentStatus) return;
 
     setPaymentReturnInfo({ status: paymentStatus, transactionId });
-    setAppMode('premium');
+    setActiveTab('plus');
     refreshPremiumAccess();
   }, [refreshPremiumAccess]);
 
@@ -174,10 +173,6 @@ const MainAppContent = () => {
   const params = new URLSearchParams(window.location.search);
   const isLocalPaymentPreview = import.meta.env.DEV && params.get('previewPayment') === '1';
 
-  if (isLocalPaymentPreview && appMode === 'premium') {
-    return <PremiumApp onSwitchMode={setAppMode} />;
-  }
-
   if (isLocalPaymentPreview) {
     return (
       <Payment
@@ -185,25 +180,22 @@ const MainAppContent = () => {
           window.history.replaceState({}, '', window.location.pathname);
           setAppMode('free');
         }}
-        onUnlock={() => setAppMode('premium')}
+        onUnlock={() => { window.history.replaceState({}, '', window.location.pathname); setAppMode('free'); setActiveTab('plus'); }}
         onRefreshAccess={refreshPremiumAccess}
         canPreviewPlus
-        onPreviewPlus={() => setAppMode('premium')}
+        onPreviewPlus={() => { window.history.replaceState({}, '', window.location.pathname + '?previewPlus=1'); setAppMode('free'); setActiveTab('plus'); }}
         paymentReturnInfo={paymentReturnInfo}
       />
     );
   }
 
-  // Switching between independent apps
+  // The old separate Plus app is gone: Plus lives in the main app's "plus" tab.
   if (appMode === 'premium') {
-    const isPremiumUser = hasPremiumAccess;
-    if (isPremiumUser) {
-      return <PremiumApp onSwitchMode={setAppMode} />;
-    } else {
+    if (!hasPremiumAccess) {
       return (
         <Payment
           onBack={() => setAppMode('free')}
-          onUnlock={() => setAppMode('premium')}
+          onUnlock={() => { setAppMode('free'); setActiveTab('plus'); }}
           onRefreshAccess={refreshPremiumAccess}
           paymentReturnInfo={paymentReturnInfo}
         />
@@ -211,15 +203,21 @@ const MainAppContent = () => {
     }
   }
 
+  // Local development only: preview the Plus screens without a paid account.
+  const plusAccess = hasPremiumAccess || (import.meta.env.DEV && new URLSearchParams(window.location.search).get('previewPlus') === '1');
+
   const renderScreen = () => {
     switch (activeTab) {
-      case 'dashboard': return <Dashboard setActiveTab={setActiveTab} />;
+      case 'dashboard': return <Dashboard setActiveTab={setActiveTab} hasPlus={plusAccess} />;
+      case 'plus': return plusAccess
+        ? <Plus setActiveTab={setActiveTab} />
+        : <Payment onBack={() => setActiveTab('dashboard')} onUnlock={() => setActiveTab('plus')} onRefreshAccess={refreshPremiumAccess} paymentReturnInfo={paymentReturnInfo} />;
       case 'budget': return <Budget />;
       case 'expenses': return <Expenses />;
       case 'debts': return <Debts />;
       case 'savings': return <Savings />;
-      case 'settings': return <Settings onSwitchToPremium={() => setAppMode('premium')} />;
-      default: return <Dashboard setActiveTab={setActiveTab} />;
+      case 'settings': return <Settings onSwitchToPremium={() => setActiveTab('plus')} />;
+      default: return <Dashboard setActiveTab={setActiveTab} hasPlus={plusAccess} />;
     }
   };
 
@@ -227,7 +225,7 @@ const MainAppContent = () => {
     <div className="app-container">
       <NotificationObserver />
       {renderScreen()}
-      <BottomNav activeTab={activeTab} setActiveTab={setActiveTab} />
+      {!(activeTab === 'plus' && plusAccess) && <BottomNav activeTab={activeTab} setActiveTab={setActiveTab} />}
     </div>
   );
 };

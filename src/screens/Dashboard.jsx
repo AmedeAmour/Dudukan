@@ -11,8 +11,9 @@ import { NotificationService, subscribeToPush } from '../NotificationService';
 import InstallPWA from '../components/InstallPWA';
 import TransactionEditModal from '../components/TransactionEditModal';
 import TodayCard from '../components/TodayCard';
+import CoachCard from '../components/CoachCard';
 
-const Dashboard = ({ setActiveTab }) => {
+const Dashboard = ({ setActiveTab, hasPlus = false }) => {
   const { salary, totalIncome, balance, totalExpenses, resteAVivre, daysRemaining, expenses, allTransactions, formatCurrency, categories, getFinancialHealth } = useFinance();
   const { user, session } = useAuth();
   const firstName = user?.user_metadata?.full_name?.split(' ')[0] || '';
@@ -187,6 +188,8 @@ const Dashboard = ({ setActiveTab }) => {
           </div>
         </div>
       </div>
+
+      <CoachCard hasPlus={hasPlus} onOpen={() => setActiveTab('plus')} />
 
       <InstallPWA placement="dashboard" />
 

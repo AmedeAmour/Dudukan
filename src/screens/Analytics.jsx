@@ -67,8 +67,7 @@ const Analytics = () => {
                 padding: '16px', 
                 display: 'flex', 
                 gap: '16px', 
-                alignItems: 'center',
-                borderLeft: `4px solid ${insight.tone === 'danger' ? 'var(--accent-red)' : insight.tone === 'good' ? 'var(--emerald)' : 'var(--accent-blue)'}`
+                alignItems: 'center'
               }}
             >
               <div style={{ 

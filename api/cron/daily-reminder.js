@@ -48,6 +48,32 @@ const streakEndingYesterday = (activityDays, local, timeZone) => {
 };
 
 // Returns { title, body, urgent } or null when nothing should be sent.
+// Dudukan Plus: reminders about the user's projects (deadlines, monthly funding, delays).
+export const buildPlusReminder = (projects, local) => {
+  const open = (projects || []).filter(p => p && !p.is_recurring && Number(p.target_amount) > Number(p.current_amount || 0));
+  const today = Date.UTC(local.year, local.month - 1, local.date);
+  const rest = (p) => Number(p.target_amount) - Number(p.current_amount || 0);
+  const withDays = open.filter(p => p.deadline).map(p => ({ p, days: Math.round((Date.parse(p.deadline.slice(0, 10)) - today) / DAY) }));
+
+  // 1. A deadline is close: today, tomorrow, in 3 days or in a week.
+  const close = withDays.filter(x => [0, 1, 3, 7].includes(x.days)).sort((a, b) => a.days - b.days)[0];
+  if (close) {
+    const when = close.days === 0 ? "aujourd'hui" : close.days === 1 ? 'demain' : `dans ${close.days} jours`;
+    return { urgent: close.days <= 1, title: `Projet « ${close.p.name} »`, body: `Échéance ${when}. Il manque encore ${money(rest(close.p))}.`, url: '/?from=reminder&tab=plus' };
+  }
+  // 2. Start of the month: what the projects need this month.
+  if (local.date === 1 || local.date === 5) {
+    const need = withDays.filter(x => x.days > 0).reduce((a, x) => a + Math.ceil(rest(x.p) / Math.max(1, Math.ceil(x.days / 30.4)) / 100) * 100, 0);
+    if (need > 0) return { title: 'Vos projets ce mois-ci', body: `Ils demandent ${money(need)}. Ouvrez Dudukan Plus pour les financer en un clic.`, url: '/?from=reminder&tab=plus' };
+  }
+  // 3. Sunday: a deadline already passed.
+  if (local.weekday === 0) {
+    const passed = withDays.find(x => x.days < 0);
+    if (passed) return { title: `« ${passed.p.name} » en retard`, body: `La date est passée et il manque ${money(rest(passed.p))}. Choisissez une nouvelle date pour relancer le plan.`, url: '/?from=reminder&tab=plus' };
+  }
+  return null;
+};
+
 export const buildReminder = (data, local, timeZone) => {
   data = data || {};
   const expenses = Array.isArray(data.expenses) ? data.expenses : [];
@@ -159,6 +185,9 @@ export default async function handler(req, res) {
       const userIds = [...new Set(subs.map(s => s.user_id))];
       const { data: rows } = await supabase.from('user_data').select('id, data').in('id', userIds);
       const dataByUser = new Map((rows || []).map(r => [r.id, r.data]));
+      const { data: projectRows } = await supabase.from('projects').select('user_id, name, target_amount, current_amount, deadline, is_recurring').in('user_id', userIds);
+      const projectsByUser = new Map();
+      (projectRows || []).forEach(p => { if (!projectsByUser.has(p.user_id)) projectsByUser.set(p.user_id, []); projectsByUser.get(p.user_id).push(p); });
 
       for (const sub of subs) {
         const timeZone = safeZone(sub.timezone || DEFAULT_TIMEZONE);
@@ -179,7 +208,10 @@ export default async function handler(req, res) {
 
         if (!dayConf.enabled || !inWindow || alreadySent) { stats.skipped += 1; continue; }
 
-        const message = buildReminder(data, local, timeZone);
+        const base = buildReminder(data, local, timeZone);
+        const plus = buildPlusReminder(projectsByUser.get(sub.user_id), local);
+        // Debts and tontines due first, then urgent project deadlines, then project news, then the daily reminder.
+        const message = base?.urgent ? base : plus || base;
         if (!message) { stats.skipped += 1; continue; }
 
         try {
