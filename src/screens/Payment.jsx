@@ -269,9 +269,9 @@ const Payment = ({
             <p style={{ color: 'var(--text-light)', fontSize: '14px' }}>Votre coach et vos projets</p>
           </div>
         </header>
-        <div className="card">
-          <p style={{ fontSize: '15px', color: 'var(--navy)', fontWeight: 600, marginBottom: '6px' }}>Dudukan Plus est réservé aux abonnés.</p>
-          <p style={{ fontSize: '14px', color: 'var(--text-light)', lineHeight: 1.55 }}>
+        <div className="card" style={{ padding: '28px 22px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+          <p style={{ fontSize: '16px', color: 'var(--navy)', fontWeight: 700, lineHeight: 1.4, margin: 0 }}>Dudukan Plus est réservé aux abonnés.</p>
+          <p style={{ fontSize: '14px', color: 'var(--text-light)', lineHeight: 1.6, margin: 0, maxWidth: '300px' }}>
             Si vous êtes déjà abonné, connectez-vous avec le même compte : votre accès s'affiche automatiquement.
           </p>
         </div>
