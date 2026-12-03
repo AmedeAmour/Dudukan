@@ -1574,3 +1574,7 @@ html.plus-dark .plus-bottomnav { background-color: #131D2E; }
     padding-right: clamp(14px, 4vw, 18px) !important;
   }
 }
+
+/* Last allocation card: half the side padding so the inner cards get more room. */
+.plus-screen .card.plus-op-card { padding: 24px 12px; }
+@media (max-width: 480px) { .free-screen .card.plus-op-card { padding: 14px 7px !important; } }

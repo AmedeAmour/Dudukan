@@ -60,7 +60,9 @@ const MainAppContent = () => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('action') === 'add') return 'expenses';
     const tab = params.get('tab');
-    return ['budget', 'expenses', 'debts', 'savings', 'plus'].includes(tab) ? tab : 'dashboard';
+    if (['budget', 'expenses', 'debts', 'savings', 'plus'].includes(tab)) return tab;
+    // Stay on Plus after a reload: only the user leaves it.
+    return localStorage.getItem('dudukan_active_tab') === 'plus' ? 'plus' : 'dashboard';
   });
   const [appMode, setAppMode] = useState('free');
   const [hasPremiumAccess, setHasPremiumAccess] = useState(false);
@@ -136,6 +138,10 @@ const MainAppContent = () => {
     setActiveTab('plus');
     refreshPremiumAccess();
   }, [refreshPremiumAccess]);
+
+  useEffect(() => {
+    localStorage.setItem('dudukan_active_tab', activeTab === 'plus' ? 'plus' : 'dashboard');
+  }, [activeTab]);
 
   // Scroll to top when the active view changes
   useEffect(() => {

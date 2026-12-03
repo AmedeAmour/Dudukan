@@ -720,7 +720,7 @@ const HomeSections = ({ facts, score, transactions, busy, onFund }) => {
 
       {/* Suivi de la dernière répartition */}
       {lastOp && String(lastOp.id) !== hideOp && (
-        <div className="card plus-pad" style={{ marginTop: '28px' }}>
+        <div className="card plus-pad plus-op-card" style={{ marginTop: '28px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <CheckCircle2 size={20} color="var(--plus)" />
@@ -738,7 +738,7 @@ const HomeSections = ({ facts, score, transactions, busy, onFund }) => {
               const share = lastOp.total > 0 ? Math.round((t.amount / lastOp.total) * 100) : 0;
               const gain = p && p.target > 0 ? Math.round((t.amount / p.target) * 100) : 0;
               return (
-                <div key={t.id} style={{ padding: '16px', background: 'var(--plus-muted)', border: '1px solid var(--plus-outline)', borderRadius: '16px' }}>
+                <div key={t.id} style={{ padding: '14px 12px', background: 'var(--plus-muted)', border: '1px solid var(--plus-outline)', borderRadius: '16px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px', gap: '8px' }}>
                     <div style={{ minWidth: 0 }}>
                       <h4 style={{ fontSize: '15px' }}>{t.projectName || p?.name || 'Projet'}</h4>
@@ -903,7 +903,10 @@ const TITLES = {
 const Plus = ({ setActiveTab, initialView = 'home' }) => {
   const finance = useFinance();
   const { user } = useAuth();
-  const [view, setViewState] = useState(initialView);
+  const [view, setViewState] = useState(() => {
+    const saved = localStorage.getItem('dudukan_plus_view');
+    return ['home', 'projects', 'fund', 'coach'].includes(saved) ? saved : initialView;
+  });
   const [data, setData] = useState({ projects: [], transactions: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -920,7 +923,7 @@ const Plus = ({ setActiveTab, initialView = 'home' }) => {
   }, [theme]);
   const [pdfBusy, setPdfBusy] = useState(false);
 
-  const setView = (v) => { setViewState(v); window.scrollTo({ top: 0 }); };
+  const setView = (v) => { setViewState(v); localStorage.setItem('dudukan_plus_view', v); window.scrollTo({ top: 0 }); };
 
   const reload = useCallback(async () => {
     if (!user) return;
