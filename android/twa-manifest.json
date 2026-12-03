@@ -1,6 +1,6 @@
 {
   "packageId": "com.dudukan.app",
-  "host": "REMPLACER-PAR-LE-DOMAINE-DEFINITIF",
+  "host": "dudukan.vercel.app",
   "name": "Dudukan – Mon budget au quotidien",
   "launcherName": "Dudukan",
   "display": "standalone",
@@ -10,9 +10,9 @@
   "backgroundColor": "#FFFFFF",
   "enableNotifications": true,
   "startUrl": "/?source=twa",
-  "iconUrl": "https://REMPLACER-PAR-LE-DOMAINE-DEFINITIF/icons/icon-512.png",
-  "maskableIconUrl": "https://REMPLACER-PAR-LE-DOMAINE-DEFINITIF/icons/maskable-512.png",
-  "webManifestUrl": "https://REMPLACER-PAR-LE-DOMAINE-DEFINITIF/manifest.webmanifest",
+  "iconUrl": "https://dudukan.vercel.app/icons/icon-512.png",
+  "maskableIconUrl": "https://dudukan.vercel.app/icons/maskable-512.png",
+  "webManifestUrl": "https://dudukan.vercel.app/manifest.webmanifest",
   "appVersionName": "1.0.0",
   "appVersionCode": 1,
   "shortcuts": [
@@ -20,7 +20,7 @@
       "name": "Ajouter une dépense",
       "shortName": "Dépense",
       "url": "/?action=add",
-      "chosenIconUrl": "https://REMPLACER-PAR-LE-DOMAINE-DEFINITIF/icons/icon-192.png"
+      "chosenIconUrl": "https://dudukan.vercel.app/icons/icon-192.png"
     }
   ],
   "fallbackType": "customtabs",

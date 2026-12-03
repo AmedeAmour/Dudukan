@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../supabaseClient';
 import { DEFAULT_PLUS_PLAN, normalizePlusPlan } from '../config/plusPlan';
+import { useAndroidPaymentsAllowed } from '../platform';
 import { ArrowLeft, Lock, ShieldCheck, CheckCircle2, MessageCircle, Wallet, Target, FileText } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -23,6 +24,7 @@ const Payment = ({
   const [plusPlan, setPlusPlan] = useState(DEFAULT_PLUS_PLAN);
   const [confirmationCheckActive, setConfirmationCheckActive] = useState(false);
   const [access, setAccess] = useState(null);
+  const paymentsAllowed = useAndroidPaymentsAllowed();
   const [trialBusy, setTrialBusy] = useState(false);
 
   // Trial used? Subscription ended? Read from the server, never from the device.
@@ -255,6 +257,27 @@ const Payment = ({
       <ArrowLeft size={20} />
     </button>
   );
+
+  // Android app with payment switched off from the admin: no price, no payment button, no link.
+  if (!paymentsAllowed) {
+    return (
+      <div className="app-container payment-screen free-screen" style={{ padding: '24px 20px 40px' }}>
+        <header style={{ marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <BackButton />
+          <div style={{ flex: 1 }}>
+            <h1 style={{ fontSize: '24px' }}>Dudukan Plus</h1>
+            <p style={{ color: 'var(--text-light)', fontSize: '14px' }}>Votre coach et vos projets</p>
+          </div>
+        </header>
+        <div className="card">
+          <p style={{ fontSize: '15px', color: 'var(--navy)', fontWeight: 600, marginBottom: '6px' }}>Dudukan Plus est réservé aux abonnés.</p>
+          <p style={{ fontSize: '14px', color: 'var(--text-light)', lineHeight: 1.55 }}>
+            Si vous êtes déjà abonné, connectez-vous avec le même compte : votre accès s'affiche automatiquement.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="app-container payment-screen free-screen" style={{ padding: '24px 20px 40px' }}>

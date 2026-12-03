@@ -488,6 +488,8 @@ const Admin = () => {
   const [listPage, setListPage] = useState(1);
   const [account, setAccount] = useState(null);
   const [plusPlan, setPlusPlan] = useState(DEFAULT_PLUS_PLAN);
+  const [androidPayments, setAndroidPayments] = useState(true);
+  const [androidSaving, setAndroidSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [listLoading, setListLoading] = useState(true);
   const [searching, setSearching] = useState(false);
@@ -556,6 +558,7 @@ const Admin = () => {
     try {
       const settingsData = await requestJson('/api/admin/app-settings');
       setPlusPlan(normalizePlusPlan(settingsData.plusPlan || {}));
+      setAndroidPayments(settingsData.androidPayments !== false);
     } catch (err) {
       setError(err.message || 'Chargement admin impossible.');
     } finally {
@@ -698,6 +701,24 @@ const Admin = () => {
       ...current,
       [field]: field === 'amount' || field === 'originalAmount' ? Number(value) : value,
     }));
+  };
+
+  // Remote switch: shows or hides the FedaPay payment inside the Play Store app, without a new app version.
+  const toggleAndroidPayments = async () => {
+    const next = !androidPayments;
+    if (!window.confirm(next
+      ? 'Réactiver le paiement dans l’app Android (Play Store) ?'
+      : 'Couper le paiement dans l’app Android ? Le bouton de paiement et les prix disparaissent de l’app Play Store. Le site web ne change pas.')) return;
+    setAndroidSaving(true); setError(''); setNotice('');
+    try {
+      const data = await requestJson('/api/admin/app-settings', { method: 'POST', headers: authHeaders, body: JSON.stringify({ androidPayments: next }) });
+      setAndroidPayments(data.androidPayments !== false);
+      setNotice(next ? 'Paiement réactivé dans l’app Android.' : 'Paiement coupé dans l’app Android.');
+    } catch (err) {
+      setError(err.message || 'Changement impossible.');
+    } finally {
+      setAndroidSaving(false);
+    }
   };
 
   const saveSettings = async (event) => {
@@ -965,6 +986,19 @@ const Admin = () => {
                   )}
                 </div>
               )}
+            </section>
+
+            <section className="admin-panel">
+              <SectionTitle icon={SlidersHorizontal} title="Paiement dans l'app Android" subtitle="Interrupteur à distance pour la version Play Store. Le site web garde toujours le paiement." />
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+                <p style={{ fontSize: '14px', lineHeight: 1.5 }}>
+                  État actuel : <strong style={{ color: androidPayments ? 'var(--emerald)' : 'var(--accent-red)' }}>{androidPayments ? 'paiement visible dans l’app' : 'paiement coupé dans l’app'}</strong>.
+                  {' '}En cas d’avertissement de Google, coupez-le ici : l’app ne montre plus ni prix ni bouton de paiement.
+                </p>
+                <button type="button" className={androidPayments ? 'btn-secondary' : 'btn-primary'} disabled={androidSaving} onClick={toggleAndroidPayments} style={{ width: 'auto', padding: '0 18px' }}>
+                  {androidSaving ? 'Un instant…' : androidPayments ? 'Couper le paiement' : 'Réactiver le paiement'}
+                </button>
+              </div>
             </section>
 
             <section className="admin-panel">

@@ -17,14 +17,33 @@ export default async function handler(req, res) {
         .maybeSingle();
 
       if (error) throw error;
+      const { data: android } = await supabase.from('app_settings').select('value').eq('key', 'android_payments').maybeSingle();
       return sendJson(res, 200, {
         plusPlan: normalizePlusPlan(data?.value || {}),
         updatedAt: data?.updated_at || null,
+        // Paiement FedaPay dans l'app Android (Play Store) : interrupteur à distance.
+        androidPayments: android?.value?.enabled !== false,
       });
     }
 
     if (req.method === 'POST') {
       const { body } = await readJsonBody(req, { maxBytes: 32 * 1024 });
+
+      // Only the Android payment switch: never touch the price settings.
+      if (typeof body.androidPayments === 'boolean' && !body.plusPlan) {
+        const value = { enabled: body.androidPayments };
+        const { error } = await supabase.from('app_settings').upsert({
+          key: 'android_payments',
+          value,
+          description: 'Paiement FedaPay visible dans l’app Android (Play Store).',
+          updated_by: adminUser.id,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'key' });
+        if (error) throw error;
+        await writeAdminAudit(supabase, adminUser, 'update_app_settings', null, { key: 'android_payments', value });
+        return sendJson(res, 200, { ok: true, androidPayments: body.androidPayments });
+      }
+
       const plusPlan = normalizePlusPlan(body.plusPlan || body);
 
       const { error } = await supabase

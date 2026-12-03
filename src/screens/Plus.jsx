@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Plus as PlusIcon, Trash2, CheckCircle2, Circle, ChevronDown, ChevronUp, ArrowLeft, Repeat, Pencil, Send, LayoutDashboard, Briefcase, Wallet, MessageCircle, X, TrendingUp, AlertTriangle, Award, Home, Sun, Moon, FileDown, Activity, Zap, Calendar, Info, PiggyBank } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { supabase } from '../supabaseClient';
+import { useAndroidPaymentsAllowed } from '../platform';
 import { useAuth } from '../context/AuthContext';
 import { analyze, briefing, answer, interpret, planScore, dashboardInsights, QUESTIONS } from '../plus/coach';
 import { fundingPlan, fundingHistory, monthNeed } from '../plus/funding';
@@ -922,8 +923,9 @@ const TITLES = {
 // Trial or monthly access ending soon: say how many days are left and offer to renew.
 const AccessBanner = ({ onRenew }) => {
   const [access, setAccess] = useState(null);
+  const paymentsAllowed = useAndroidPaymentsAllowed();
   useEffect(() => { supabase.rpc('plus_access_status').then(({ data }) => setAccess(data || null)); }, []);
-  if (!access || access.lifetime || !access.access_until) return null;
+  if (!paymentsAllowed || !access || access.lifetime || !access.access_until) return null;
   const days = Math.ceil((new Date(access.access_until) - new Date()) / 86400000);
   if (days < 0 || (!access.on_trial && days > 5)) return null;
   const when = days <= 0 ? "aujourd'hui" : days === 1 ? 'demain' : `dans ${days} jours`;
