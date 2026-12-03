@@ -78,7 +78,7 @@ const Answer = ({ result, formatCurrency, onApplyPlan, applying }) => {
 };
 
 // The daily analysis card (home of Plus).
-const SCORE_COLOR = { good: 'var(--emerald)', warn: 'var(--accent-orange)', danger: 'var(--accent-red)' };
+const SCORE_COLOR = { good: 'var(--plus)', warn: 'var(--accent-orange)', danger: 'var(--accent-red)' };
 
 const BriefingCard = ({ facts, onAction, score }) => {
   const b = useMemo(() => briefing(facts), [facts]);
@@ -540,7 +540,7 @@ const BigNumber = ({ children, color = 'var(--navy)', size = 32 }) => (
 
 // Tinted note box (same as the previous Plus app's daily summary and alerts).
 const TINTS = {
-  good: { color: 'var(--emerald)', bg: 'rgba(16, 185, 129, 0.05)', border: 'rgba(16, 185, 129, 0.18)' },
+  good: { color: 'var(--plus)', bg: 'var(--plus-light)', border: 'rgba(168, 123, 30, 0.25)' },
   danger: { color: 'var(--accent-red)', bg: 'rgba(239, 68, 68, 0.05)', border: 'rgba(239, 68, 68, 0.18)' },
   warn: { color: 'var(--accent-orange)', bg: 'rgba(245, 158, 11, 0.06)', border: 'rgba(245, 158, 11, 0.2)' },
   info: { color: 'var(--accent-blue)', bg: 'rgba(59, 130, 246, 0.05)', border: 'rgba(59, 130, 246, 0.18)' },
@@ -610,15 +610,15 @@ const HomeSections = ({ facts, score, transactions, busy, onFund }) => {
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '6px' }}>
               <BigNumber>{progress} %</BigNumber>
               {ins.fundedThisMonth > 0 && totalTarget > 0
-                ? <span style={{ fontSize: '12px', color: 'var(--emerald)', fontWeight: 700 }}>+{Math.max(1, Math.round((ins.fundedThisMonth / totalTarget) * 100))} % ce mois-ci</span>
-                : <span style={{ fontSize: '12px', color: 'var(--emerald)', fontWeight: 700 }}>Avancement cumulé</span>}
+                ? <span style={{ fontSize: '12px', color: 'var(--plus)', fontWeight: 700 }}>+{Math.max(1, Math.round((ins.fundedThisMonth / totalTarget) * 100))} % ce mois-ci</span>
+                : <span style={{ fontSize: '12px', color: 'var(--plus)', fontWeight: 700 }}>Avancement cumulé</span>}
             </div>
           </div>
-          <IconBox icon={Activity} color="var(--emerald)" bg="rgba(16, 185, 129, 0.08)" />
+          <IconBox icon={Activity} color="var(--plus)" bg="var(--plus-light)" />
         </div>
         <div style={{ marginTop: '20px' }}>
           <div style={{ width: '100%', background: 'var(--line)', borderRadius: '9999px', height: '8px', marginBottom: '10px', overflow: 'hidden' }}>
-            <motion.div initial={{ width: 0 }} animate={{ width: `${progress}%` }} transition={{ duration: 0.8 }} style={{ background: 'var(--emerald)', height: '100%', borderRadius: '9999px' }} />
+            <motion.div initial={{ width: 0 }} animate={{ width: `${progress}%` }} transition={{ duration: 0.8 }} style={{ background: 'var(--plus)', height: '100%', borderRadius: '9999px' }} />
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-light)', fontWeight: 700 }}>
             <span>{m(totalSaved)}</span><span>Objectif global : {m(totalTarget)}</span>
@@ -638,7 +638,7 @@ const HomeSections = ({ facts, score, transactions, busy, onFund }) => {
           <div style={{ flex: 1 }}>
             <span className="plus-kicker">Effort conseillé ce mois</span>
             <div style={{ marginTop: '6px' }}><BigNumber color={plan.totalNeed ? 'var(--navy)' : 'var(--text-light)'}>{m(plan.totalNeed)}</BigNumber></div>
-            <p style={{ fontSize: '11px', color: plan.totalNeed === 0 || plan.shortfall === 0 ? 'var(--emerald)' : 'var(--accent-orange)', margin: '6px 0 0', lineHeight: 1.4, fontWeight: 600 }}>
+            <p style={{ fontSize: '11px', color: plan.totalNeed === 0 || plan.shortfall === 0 ? 'var(--plus)' : 'var(--accent-orange)', margin: '6px 0 0', lineHeight: 1.4, fontWeight: 600 }}>
               {plan.totalNeed === 0 ? 'Vos projets sont à jour pour ce mois-ci.' : plan.shortfall > 0 ? `Il manque ${m(plan.shortfall)} dans votre épargne.` : 'Contribution recommandée, couverte par votre épargne disponible.'}
             </p>
             {ins.effortNote && <p style={{ fontSize: '11px', color: 'var(--text-light)', marginTop: '4px', lineHeight: 1.4 }}>{ins.effortNote}</p>}
@@ -705,10 +705,10 @@ const HomeSections = ({ facts, score, transactions, busy, onFund }) => {
       {/* Réalisations */}
       {done.length > 0 && (
         <>
-          <SectionTitle icon={CheckCircle2} color="var(--emerald)">Réalisations</SectionTitle>
+          <SectionTitle icon={CheckCircle2} color="var(--plus)">Réalisations</SectionTitle>
           {done.slice(0, 5).map((p) => (
             <div key={p.id} className="card" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <IconBox icon={CheckCircle2} color="var(--emerald)" bg="rgba(16, 185, 129, 0.1)" />
+              <IconBox icon={CheckCircle2} color="var(--plus)" bg="var(--plus-light)" />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <h4 style={{ fontSize: '14px', marginBottom: '2px' }}>{p.name}</h4>
                 <p style={{ fontSize: '12px', color: 'var(--text-light)' }}>Objectif atteint · {m(p.target)}</p>
@@ -723,7 +723,7 @@ const HomeSections = ({ facts, score, transactions, busy, onFund }) => {
         <div className="card plus-pad" style={{ marginTop: '28px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <CheckCircle2 size={20} color="var(--emerald)" />
+              <CheckCircle2 size={20} color="var(--plus)" />
               <h3 style={{ fontSize: '18px' }}>{lastOp.mode === 'auto' ? 'Suivi de la dernière répartition' : 'Suivi de la dernière opération'}</h3>
             </div>
             <button onClick={() => { localStorage.setItem('dudukan_plus_hidden_op', String(lastOp.id)); setHideOp(String(lastOp.id)); }}
@@ -747,7 +747,7 @@ const HomeSections = ({ facts, score, transactions, busy, onFund }) => {
                       </span>
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                      <span className="free-money" style={{ fontSize: '14px', color: 'var(--emerald)', fontWeight: 800, display: 'block', whiteSpace: 'nowrap' }}>+{m(t.amount)}</span>
+                      <span className="free-money" style={{ fontSize: '14px', color: 'var(--plus)', fontWeight: 800, display: 'block', whiteSpace: 'nowrap' }}>+{m(t.amount)}</span>
                       <span style={{ fontSize: '11px', color: 'var(--text-light)' }}>{share} % de la répartition</span>
                     </div>
                   </div>
@@ -764,7 +764,7 @@ const HomeSections = ({ facts, score, transactions, busy, onFund }) => {
                         </div>
                       </div>
                       {gain > 0 && (
-                        <div style={{ fontSize: '12px', color: 'var(--emerald)', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}>
+                        <div style={{ fontSize: '12px', color: 'var(--plus)', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}>
                           <TrendingUp size={14} /> Le financement a progressé de +{gain} % grâce à cette opération.
                         </div>
                       )}
@@ -822,7 +822,7 @@ const ProjectsSummary = ({ facts }) => {
         {stat('Déjà réuni', m(saved))}
       </div>
       <div style={{ marginTop: '16px', borderTop: '1px solid var(--plus-outline)', paddingTop: '16px', display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
-        <TrendingUp size={16} color={late ? 'var(--accent-red)' : 'var(--emerald)'} style={{ flexShrink: 0, marginTop: 1 }} />
+        <TrendingUp size={16} color={late ? 'var(--accent-red)' : 'var(--plus)'} style={{ flexShrink: 0, marginTop: 1 }} />
         <p style={{ fontSize: '12px', lineHeight: 1.5, color: late ? 'var(--accent-red)' : 'var(--text-main)' }}><strong>Tendance :</strong> {trend}</p>
       </div>
     </div>
@@ -848,7 +848,7 @@ const SavingsSplit = ({ facts }) => {
           <span className="plus-kicker">Épargne totale</span>
           <div style={{ marginTop: '6px' }}><BigNumber>{m(facts.savings)}</BigNumber></div>
         </div>
-        <IconBox icon={PiggyBank} color="var(--emerald)" bg="rgba(16, 185, 129, 0.08)" />
+        <IconBox icon={PiggyBank} color="var(--plus)" bg="var(--plus-light)" />
       </div>
       <div style={{ display: 'flex', height: '10px', borderRadius: '9999px', overflow: 'hidden', background: 'var(--line)', margin: '20px 0' }}>
         <motion.div initial={{ width: 0 }} animate={{ width: `${pc}%` }} transition={{ duration: 0.8 }} style={{ background: 'var(--navy)' }} />
