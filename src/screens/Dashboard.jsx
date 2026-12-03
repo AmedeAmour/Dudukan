@@ -10,6 +10,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { NotificationService, subscribeToPush } from '../NotificationService';
 import InstallPWA from '../components/InstallPWA';
 import TransactionEditModal from '../components/TransactionEditModal';
+import PaydayPlan from '../components/PaydayPlan';
+import ShopShortcut from '../components/ShopShortcut';
+import FamilyShortcut from '../components/FamilyShortcut';
 import TodayCard from '../components/TodayCard';
 import CoachCard from '../components/CoachCard';
 
@@ -114,6 +117,7 @@ const Dashboard = ({ setActiveTab, hasPlus = false }) => {
       </header>
 
       <TodayCard onAdd={() => setActiveTab('expenses')} />
+      <PaydayPlan />
 
       {/* Main Balance Card */}
       <div className="card free-hero-card free-balance-card" style={{ background: 'var(--navy)', color: 'white', border: 'none', position: 'relative', overflow: 'hidden' }}>
@@ -295,6 +299,10 @@ const Dashboard = ({ setActiveTab, hasPlus = false }) => {
           </div>
         </div>
       )}
+
+      <FamilyShortcut onOpen={() => setActiveTab('family')} />
+      <ShopShortcut onOpen={() => setActiveTab('shop')} />
+      <PaydayPlan place="bottom" />
 
       {/* Recent Transactions */}
       <div style={{ marginTop: '24px' }}>

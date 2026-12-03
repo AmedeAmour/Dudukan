@@ -49,6 +49,20 @@ const streakEndingYesterday = (activityDays, local, timeZone) => {
 
 // Returns { title, body, urgent } or null when nothing should be sent.
 // Dudukan Plus: reminders about the user's projects (deadlines, monthly funding, delays).
+// Trial or monthly Plus access ending: remind 3 days before and on the last day.
+export const buildAccessReminder = (purchases, nowMs = Date.now()) => {
+  const rows = (purchases || []);
+  if (!rows.length || rows.some(p => String(p.plan_code || '').startsWith('lifetime'))) return null;
+  const end = Math.max(...rows.map(p => (p.access_until ? new Date(p.access_until).getTime() : 0)));
+  if (!end || end < nowMs) return null;
+  const days = Math.ceil((end - nowMs) / 86400000);
+  const trial = rows.every(p => p.provider === 'trial');
+  const what = trial ? 'Votre essai gratuit de Dudukan Plus' : 'Votre mois Dudukan Plus';
+  if (days === 3) return { title: 'Dudukan Plus', body: `${what} se termine dans 3 jours. Continuez pour 500 F CFA par mois, vos projets restent gardés.`, url: '/?tab=plus' };
+  if (days === 1) return { title: 'Dudukan Plus', body: `${what} se termine aujourd'hui. Continuez pour 500 F CFA par mois pour garder votre coach et vos projets.`, url: '/?tab=plus' };
+  return null;
+};
+
 export const buildPlusReminder = (projects, local) => {
   const open = (projects || []).filter(p => p && !p.is_recurring && Number(p.target_amount) > Number(p.current_amount || 0));
   const today = Date.UTC(local.year, local.month - 1, local.date);
@@ -186,6 +200,9 @@ export default async function handler(req, res) {
       const { data: rows } = await supabase.from('user_data').select('id, data').in('id', userIds);
       const dataByUser = new Map((rows || []).map(r => [r.id, r.data]));
       const { data: projectRows } = await supabase.from('projects').select('user_id, name, target_amount, current_amount, deadline, is_recurring').in('user_id', userIds).neq('status', 'completed');
+      const { data: purchaseRows } = await supabase.from('premium_purchases').select('user_id, provider, plan_code, access_until').in('user_id', userIds).eq('status', 'approved');
+      const purchasesByUser = new Map();
+      (purchaseRows || []).forEach(p => { if (!purchasesByUser.has(p.user_id)) purchasesByUser.set(p.user_id, []); purchasesByUser.get(p.user_id).push(p); });
       const projectsByUser = new Map();
       (projectRows || []).forEach(p => { if (!projectsByUser.has(p.user_id)) projectsByUser.set(p.user_id, []); projectsByUser.get(p.user_id).push(p); });
 
@@ -211,7 +228,8 @@ export default async function handler(req, res) {
         const base = buildReminder(data, local, timeZone);
         const plus = buildPlusReminder(projectsByUser.get(sub.user_id), local);
         // Debts and tontines due first, then urgent project deadlines, then project news, then the daily reminder.
-        const message = base?.urgent ? base : plus || base;
+        const access = buildAccessReminder(purchasesByUser.get(sub.user_id));
+        const message = base?.urgent ? base : access || plus || base;
         if (!message) { stats.skipped += 1; continue; }
 
         try {

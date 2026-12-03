@@ -19,7 +19,8 @@ export default async function handler(req, res) {
     const targetUser = await findUserByEmail(supabase, body.email);
     if (!targetUser) return sendJson(res, 404, { error: 'Utilisateur introuvable.' });
 
-    const transactionId = `admin-${targetUser.id}-${plan.code}`;
+    // Admin grants are always lifetime, whatever the public price is.
+    const transactionId = `admin-${targetUser.id}-lifetime`;
     const now = new Date().toISOString();
     const payload = {
       user_id: targetUser.id,
@@ -29,7 +30,7 @@ export default async function handler(req, res) {
       amount: plan.amount,
       currency: plan.currency,
       status: 'approved',
-      plan_code: plan.code,
+      plan_code: 'lifetime_admin',
       approved_at: now,
       updated_at: now,
       raw_event: {

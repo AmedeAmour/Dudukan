@@ -22,6 +22,31 @@ const Payment = ({
   const [paymentError, setPaymentError] = useState('');
   const [plusPlan, setPlusPlan] = useState(DEFAULT_PLUS_PLAN);
   const [confirmationCheckActive, setConfirmationCheckActive] = useState(false);
+  const [access, setAccess] = useState(null);
+  const [trialBusy, setTrialBusy] = useState(false);
+
+  // Trial used? Subscription ended? Read from the server, never from the device.
+  useEffect(() => {
+    let cancelled = false;
+    supabase.rpc('plus_access_status').then(({ data, error }) => { if (!cancelled && !error) setAccess(data || {}); });
+    return () => { cancelled = true; };
+  }, []);
+  const trialAvailable = access && !access.trial_used && !access.access_until && !access.lifetime;
+  const endedOn = access?.access_until && new Date(access.access_until) < new Date()
+    ? new Date(access.access_until).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : null;
+
+  const startTrial = async () => {
+    setTrialBusy(true); setPaymentError('');
+    const { data, error } = await supabase.rpc('start_plus_trial');
+    if (error || data !== true) {
+      setPaymentError("L'essai gratuit n'a pas pu démarrer. Il n'est possible qu'une seule fois par compte.");
+      setTrialBusy(false);
+      return;
+    }
+    const ok = onRefreshAccess ? await onRefreshAccess() : true;
+    setTrialBusy(false);
+    if (ok && onUnlock) onUnlock();
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -250,12 +275,16 @@ const Payment = ({
               <p style={{ fontSize: '13px', color: 'var(--text-light)', lineHeight: 1.5 }}>{plusPlan.subtitle}</p>
               <div style={{ height: '1px', background: '#F3F4F6', margin: '14px 0' }} />
               <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' }}>
-                <span className="free-money" style={{ fontSize: '30px', color: 'var(--navy)', fontWeight: 700, lineHeight: 1.15 }}>{formatPlanAmount(plusPlan.amount)}</span>
+                <span className="free-money" style={{ fontSize: '30px', color: 'var(--navy)', fontWeight: 700, lineHeight: 1.15 }}>{formatPlanAmount(plusPlan.amount)}<span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-light)' }}> / mois</span></span>
                 {savingsAmount > 0 && (
                   <span style={{ fontSize: '14px', color: 'var(--text-light)', textDecoration: 'line-through' }}>{formatPlanAmount(plusPlan.originalAmount)}</span>
                 )}
               </div>
-              <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--plus)', marginTop: '6px' }}>{plusPlan.offerLabel}</p>
+              <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--plus)', marginTop: '6px' }}>
+                {endedOn ? `Votre accès s'est terminé le ${endedOn}. Vos projets sont gardés : renouvelez pour les retrouver.`
+                  : trialAvailable ? '7 jours gratuits pour commencer, sans payer.'
+                    : 'Sans engagement : vous payez seulement les mois où vous voulez continuer.'}
+              </p>
             </div>
 
             <div className="card free-hero-card" style={{ background: 'var(--navy)', color: 'white', border: 'none', position: 'relative', overflow: 'hidden' }}>
@@ -301,14 +330,24 @@ const Payment = ({
                 </p>
               )}
 
+              {trialAvailable && (
+                <>
+                  <button type="button" className="btn-primary" disabled={trialBusy} onClick={startTrial} style={{ background: 'var(--plus)', marginBottom: '10px' }}>
+                    {trialBusy ? 'Activation…' : 'Essayer gratuitement pendant 7 jours'}
+                  </button>
+                  <p style={{ fontSize: '12px', color: 'var(--text-light)', lineHeight: 1.5, textAlign: 'center', marginBottom: '16px' }}>
+                    Rien à payer pour l'essai. Ensuite, {formatPlanAmount(plusPlan.amount)} par mois si vous voulez continuer.
+                  </p>
+                </>
+              )}
               <form onSubmit={handlePaymentSubmit}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', marginBottom: '12px' }}>
-                  <span style={{ fontSize: '14px', color: 'var(--text-light)' }}>Montant à payer</span>
+                  <span style={{ fontSize: '14px', color: 'var(--text-light)' }}>Un mois d'accès</span>
                   <strong className="free-money" style={{ fontSize: '20px', color: 'var(--navy)' }}>{formatPlanAmount(plusPlan.amount)}</strong>
                 </div>
 
-                <button type="submit" className="btn-primary" style={{ background: 'var(--plus)' }}>
-                  <Lock size={17} /> Payer {formatPlanAmount(plusPlan.amount)}
+                <button type="submit" className={trialAvailable ? 'btn-secondary' : 'btn-primary'} style={trialAvailable ? {} : { background: 'var(--plus)' }}>
+                  <Lock size={17} /> Payer {formatPlanAmount(plusPlan.amount)} pour 1 mois
                 </button>
               </form>
 

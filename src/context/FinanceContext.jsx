@@ -52,6 +52,8 @@ export const FinanceProvider = ({ children }) => {
   const [loans, setLoans] = useState([]);
   const [tontines, setTontines] = useState([]);
   const [goals, setGoals] = useState([]);
+  // Mon commerce: sales and purchases of a small business, kept apart from the personal budget.
+  const [shop, setShop] = useState([]);
   const [isInitialized, setIsInitialized] = useState(false);
   const [dataLoadError, setDataLoadError] = useState(null);
   const [loadSource, setLoadSource] = useState('idle');
@@ -148,6 +150,7 @@ export const FinanceProvider = ({ children }) => {
     setLoans(Array.isArray(data.loans) ? data.loans : []);
     setTontines(Array.isArray(data.tontines) ? data.tontines : []);
     setGoals(Array.isArray(data.goals) ? data.goals : []);
+    setShop(Array.isArray(data.shop) ? data.shop : []);
   };
 
   useEffect(() => {
@@ -172,6 +175,7 @@ export const FinanceProvider = ({ children }) => {
     setLoans([]);
     setTontines([]);
     setGoals([]);
+    setShop([]);
     setActivityDays([]);
 
     if (!user) {
@@ -245,12 +249,12 @@ export const FinanceProvider = ({ children }) => {
   useEffect(() => {
     if (!user || !isInitialized || dataLoadError || loadSource === 'load_failed') return;
     if (!hasUserEditedRef.current) return;
-    const dataToSave = { salary, nextMonthSalary, extraIncome, expenses, debts, categories, onboarded, periodStart, currency, savings, lastActivity, notificationSchedule, lastNotifiedDate, activityDays, loans, tontines, goals };
+    const dataToSave = { salary, nextMonthSalary, extraIncome, expenses, debts, categories, onboarded, periodStart, currency, savings, lastActivity, notificationSchedule, lastNotifiedDate, activityDays, loans, tontines, goals, shop };
     if (loadSource === 'new_user' && isEmptyFinancialData(dataToSave)) return;
     localStorage.setItem(storageKey, JSON.stringify(dataToSave));
     const timeoutId = setTimeout(() => syncWithCloud(dataToSave), 2000);
     return () => clearTimeout(timeoutId);
-  }, [isInitialized, dataLoadError, loadSource, user, salary, nextMonthSalary, extraIncome, expenses, debts, categories, onboarded, periodStart, currency, savings, lastActivity, notificationSchedule, lastNotifiedDate, activityDays, loans, tontines, goals]);
+  }, [isInitialized, dataLoadError, loadSource, user, salary, nextMonthSalary, extraIncome, expenses, debts, categories, onboarded, periodStart, currency, savings, lastActivity, notificationSchedule, lastNotifiedDate, activityDays, loans, tontines, goals, shop]);
 
   const currentMonthExpenses = expenses.filter(e => new Date(e.date) >= new Date(periodStart));
   const currentMonthIncome = extraIncome.filter(i => i.date ? new Date(i.date) >= new Date(periodStart) : true);
@@ -291,7 +295,7 @@ export const FinanceProvider = ({ children }) => {
   const newId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
   // Generic list helpers for loans / tontines / goals.
-  const LIST_SETTERS = { loans: setLoans, tontines: setTontines, goals: setGoals };
+  const LIST_SETTERS = { loans: setLoans, tontines: setTontines, goals: setGoals, shop: setShop };
   const addItem = (kind, item) => {
     const set = LIST_SETTERS[kind];
     if (!set) return null;
@@ -541,7 +545,7 @@ export const FinanceProvider = ({ children }) => {
     <FinanceContext.Provider value={{
       isInitialized, salary, setSalary: setSalaryTracked, nextMonthSalary, setNextMonthSalary: setNextMonthSalaryTracked,
       dataLoadError, loadSource,
-      extraIncome: currentMonthIncome, allIncome: extraIncome, addIncome, 
+      extraIncome: currentMonthIncome, allIncome: extraIncome, addIncome, periodStart, 
       expenses: currentMonthExpenses, allExpenses: expenses, addExpense, updateTransaction, deleteTransaction,
       allTransactions: [...expenses.map(e => ({ ...e, type: 'expense' })), ...extraIncome.map(i => ({ ...i, type: 'income' }))].sort((a, b) => new Date(b.date) - new Date(a.date)),
       debts, addDebt, updateDebt, categories, setCategories: setCategoriesTracked, onboarded, setOnboarded: setOnboardedTracked,
@@ -551,7 +555,7 @@ export const FinanceProvider = ({ children }) => {
       resteAVivre: balanceValue > 0 ? Math.round(balanceValue / Math.max(1, new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() - new Date().getDate() + 1)) : 0,
       startNewPeriod, currency, setCurrency: setCurrencyTracked, formatCurrency, savings, setSavings: setSavingsTracked, addToSavings, withdrawFromSavings,
       notificationSchedule, setNotificationSchedule: setNotificationScheduleTracked, lastNotifiedDate, setLastNotifiedDate, activityDays, markNoSpendToday,
-      loans, tontines, goals, addItem, updateItem, removeItem,
+      loans, tontines, goals, shop, addItem, updateItem, removeItem,
       resetData: async () => { if (user) { try { await supabase.from('user_data').delete().eq('id', user.id); } catch (e) {} } localStorage.clear(); window.location.reload(); },
       getFinancialHealth
     }}>

@@ -176,6 +176,7 @@ export default async function handler(req, res) {
 
     if (updateError) throw updateError;
 
+    if (String(expectedPlanCode).startsWith('lifetime')) {
     await supabase.auth.admin.updateUserById(user.id, {
       user_metadata: {
         ...(user.user_metadata || {}),
@@ -186,6 +187,8 @@ export default async function handler(req, res) {
         is_premium: true,
       },
     });
+
+    }
 
     return sendJson(res, 200, {
       confirmed: true,

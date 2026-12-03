@@ -230,6 +230,8 @@ export default async function handler(req, res) {
       .select('id')
       .eq('user_id', user.id)
       .eq('status', 'approved')
+      .like('plan_code', 'lifetime%') // monthly subscribers can renew at any time
+      .limit(1)
       .maybeSingle();
 
     if (approvedError) throw approvedError;
@@ -240,7 +242,7 @@ export default async function handler(req, res) {
     const transactionPayload = await fedapayRequest('/transactions', {
       method: 'POST',
       body: JSON.stringify({
-        description: 'Dudukan Plus - acces a vie',
+        description: 'Dudukan Plus - abonnement 1 mois',
         amount: plan.amount,
         currency: { iso: plan.currency },
         callback_url: returnUrl,

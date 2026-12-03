@@ -7,6 +7,8 @@ import Budget from './screens/Budget';
 import Expenses from './screens/Expenses';
 import Debts from './screens/Debts';
 import Savings from './screens/Savings';
+import Shop from './screens/Shop';
+import Family from './screens/Family';
 import Onboarding from './screens/Onboarding';
 import Settings from './screens/Settings';
 import Auth from './screens/Auth';
@@ -14,6 +16,7 @@ const Admin = lazy(() => import('./screens/Admin'));
 import BottomNav from './components/BottomNav';
 import NotificationObserver from './components/NotificationObserver';
 import AppLoader from './components/AppLoader';
+import AppLock from './components/AppLock';
 const Payment = lazy(() => import('./screens/Payment'));
 import { supabase } from './supabaseClient';
 import { subscribeToPush } from './NotificationService';
@@ -60,7 +63,7 @@ const MainAppContent = () => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('action') === 'add') return 'expenses';
     const tab = params.get('tab');
-    if (['budget', 'expenses', 'debts', 'savings', 'plus'].includes(tab)) return tab;
+    if (['budget', 'expenses', 'debts', 'savings', 'plus', 'shop', 'family'].includes(tab)) return tab;
     // Stay on Plus after a reload: only the user leaves it.
     return localStorage.getItem('dudukan_active_tab') === 'plus' ? 'plus' : 'dashboard';
   });
@@ -68,6 +71,7 @@ const MainAppContent = () => {
   const [hasPremiumAccess, setHasPremiumAccess] = useState(false);
   const [premiumAccessLoading, setPremiumAccessLoading] = useState(false);
   const [paymentReturnInfo, setPaymentReturnInfo] = useState(null);
+  const [renewing, setRenewing] = useState(false);
 
   const refreshPremiumAccess = useCallback(async () => {
     if (!user?.id) {
@@ -215,14 +219,16 @@ const MainAppContent = () => {
   const renderScreen = () => {
     switch (activeTab) {
       case 'dashboard': return <Dashboard setActiveTab={setActiveTab} hasPlus={plusAccess} />;
-      case 'plus': return plusAccess
-        ? <Plus setActiveTab={setActiveTab} />
-        : <Payment onBack={() => setActiveTab('dashboard')} onUnlock={() => setActiveTab('plus')} onRefreshAccess={refreshPremiumAccess} paymentReturnInfo={paymentReturnInfo} />;
+      case 'plus': return plusAccess && !renewing
+        ? <Plus setActiveTab={setActiveTab} onRenew={() => setRenewing(true)} />
+        : <Payment onBack={() => { if (renewing) setRenewing(false); else setActiveTab('dashboard'); }} onUnlock={() => { setRenewing(false); setActiveTab('plus'); }} onRefreshAccess={refreshPremiumAccess} paymentReturnInfo={paymentReturnInfo} />;
       case 'budget': return <Budget />;
       case 'expenses': return <Expenses />;
       case 'debts': return <Debts />;
       case 'savings': return <Savings />;
-      case 'settings': return <Settings onSwitchToPremium={() => setActiveTab('plus')} />;
+      case 'shop': return <Shop onBack={() => setActiveTab('dashboard')} />;
+      case 'family': return <Family onBack={() => setActiveTab('dashboard')} />;
+      case 'settings': return <Settings onSwitchToPremium={() => setActiveTab('plus')} onOpenShop={() => setActiveTab('shop')} onOpenFamily={() => setActiveTab('family')} />;
       default: return <Dashboard setActiveTab={setActiveTab} hasPlus={plusAccess} />;
     }
   };
@@ -231,7 +237,7 @@ const MainAppContent = () => {
     <div className="app-container">
       <NotificationObserver />
       {renderScreen()}
-      {!(activeTab === 'plus' && plusAccess) && <BottomNav activeTab={activeTab} setActiveTab={setActiveTab} />}
+      {!(activeTab === 'plus' && plusAccess && !renewing) && <BottomNav activeTab={activeTab} setActiveTab={setActiveTab} />}
     </div>
   );
 };
@@ -275,9 +281,11 @@ const AppContent = () => {
   }
 
   return (
-    <FinanceProvider>
-      <MainAppContent />
-    </FinanceProvider>
+    <AppLock user={user} onSignOut={signOut}>
+      <FinanceProvider>
+        <MainAppContent />
+      </FinanceProvider>
+    </AppLock>
   );
 };
 

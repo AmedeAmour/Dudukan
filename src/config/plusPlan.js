@@ -1,18 +1,18 @@
 export const MIN_PLUS_PLAN_AMOUNT = 100;
 
 export const DEFAULT_PLUS_PLAN = {
-  code: 'lifetime_9900_xof',
-  amount: 9900,
+  code: 'monthly_500_xof',
+  amount: 500,
   currency: 'XOF',
-  originalAmount: 59900,
+  originalAmount: 500,
   productName: 'Dudukan Plus',
-  badge: 'Dudukan Plus a vie',
-  headline: 'Passez au niveau superieur',
-  subtitle: 'Planification intelligente, projets complexes et suivi guide pour garder le cap.',
+  badge: 'Dudukan Plus',
+  headline: 'Passez au niveau supérieur',
+  subtitle: 'Planification intelligente, projets complexes et suivi guidé pour garder le cap.',
   offerLabel: 'Offre de lancement',
   normalPriceLabel: 'Prix normal',
   savingsLabel: 'Vous economisez',
-  paymentNote: 'Paiement unique a vie. Aucun abonnement mensuel.',
+  paymentNote: 'Abonnement de 500 XOF par mois. Sans engagement.',
 };
 
 export const normalizePlusPlan = (value = {}) => {
@@ -22,7 +22,7 @@ export const normalizePlusPlan = (value = {}) => {
   const normalizedAmount = Number.isFinite(amount) && amount > 0
     ? Math.max(MIN_PLUS_PLAN_AMOUNT, Math.round(amount))
     : DEFAULT_PLUS_PLAN.amount;
-  const code = String(value.code || `lifetime_${normalizedAmount}_${currency}`.toLowerCase()).trim();
+  const code = String(value.code || `monthly_${normalizedAmount}_${currency}`.toLowerCase()).trim();
 
   return {
     ...DEFAULT_PLUS_PLAN,

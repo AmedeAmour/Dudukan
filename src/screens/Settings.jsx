@@ -5,13 +5,15 @@ import { supabase } from '../supabaseClient';
 import { 
   Trash2, LogOut, ChevronRight, Calculator, Bell, 
   Shield, Plus, Camera, User, Download, Coins, 
-  ChevronDown, Check, UserX, FileText
+  ChevronDown, Check, UserX, FileText, Lock, KeyRound, Store, Users
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { NotificationService, subscribeToPush } from '../NotificationService';
 import DeleteAccountModal from '../components/DeleteAccountModal';
+import PinSettingsFlow from '../components/PinSettingsFlow';
+import { hasPin } from '../security/pin';
 
-const Settings = ({ onSwitchToPremium }) => {
+const Settings = ({ onSwitchToPremium, onOpenShop, onOpenFamily }) => {
   const finance = useFinance();
   const auth = useAuth();
   
@@ -28,6 +30,9 @@ const Settings = ({ onSwitchToPremium }) => {
   const [pushTest, setPushTest] = useState({ state: 'idle', message: '' });
 
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
+  const [pinFlow, setPinFlow] = useState(null);
+  const [pinOn, setPinOn] = useState(() => hasPin(user?.id));
+  const [pinNotice, setPinNotice] = useState('');
   const [tempSalary, setTempSalary] = useState('');
   const [showSim, setShowSim] = useState(false);
   const [targetSalary, setTargetSalary] = useState('');
@@ -549,6 +554,14 @@ const Settings = ({ onSwitchToPremium }) => {
       <h3 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-light)', letterSpacing: '0.05em', marginBottom: '12px', marginTop: '32px', marginLeft: '4px' }}>ACTIONS & SÉCURITÉ</h3>
       <div className="card" style={{ padding: '0', overflow: 'hidden' }}>
         {[
+          ...(pinOn ? [
+            { icon: KeyRound, label: 'Changer mon code PIN', color: 'var(--navy)', onClick: () => setPinFlow('change') },
+            { icon: Lock, label: 'Désactiver le code PIN', color: 'var(--text-light)', onClick: () => setPinFlow('remove') },
+          ] : [
+            { icon: Lock, label: 'Protéger l’app par un code PIN', color: 'var(--navy)', onClick: () => setPinFlow('create') },
+          ]),
+          { icon: Users, label: 'Budget familial', color: 'var(--emerald)', onClick: () => onOpenFamily && onOpenFamily() },
+          { icon: Store, label: 'Mon commerce (ventes et achats)', color: 'var(--emerald)', onClick: () => onOpenShop && onOpenShop() },
           { icon: Plus, label: 'Démarrer mon nouveau mois', color: 'var(--accent-orange)', onClick: startNewPeriod },
           { icon: Download, label: 'Télécharger le rapport (PDF)', color: 'var(--emerald)', onClick: handleDownloadReport },
           { icon: Bell, label: 'Tester les notifications', color: 'var(--accent-blue)', onClick: async () => {
@@ -561,9 +574,9 @@ const Settings = ({ onSwitchToPremium }) => {
             }
           } },
           { icon: Trash2, label: 'Réinitialiser toutes les données', color: 'var(--accent-pink)', onClick: () => { if(window.confirm('Voulez-vous vraiment TOUT supprimer ?')) { resetData(); alert('Toutes les données ont été réinitialisées.'); } } },
-          { icon: LogOut, label: 'Se déconnecter du compte', color: 'var(--text-light)', onClick: signOut },
           { icon: FileText, label: 'Politique de confidentialité', color: 'var(--text-light)', onClick: () => window.open('/confidentialite.html', '_blank', 'noopener') },
           { icon: UserX, label: 'Supprimer mon compte', color: 'var(--accent-red)', onClick: () => setShowDeleteAccount(true) },
+          { icon: LogOut, label: 'Se déconnecter du compte', color: 'var(--text-light)', onClick: signOut },
         ].map((item, index, arr) => (
           <div key={index} onClick={item.onClick} style={{ padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: index === arr.length - 1 ? 'none' : '1px solid #F3F4F6', cursor: 'pointer' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -585,6 +598,12 @@ const Settings = ({ onSwitchToPremium }) => {
           </div>
         ))}
       </div>
+
+      {pinNotice && <p style={{ marginTop: '12px', padding: '12px 14px', background: 'var(--emerald-light)', color: 'var(--navy)', borderRadius: '12px', fontSize: '13px' }}>{pinNotice}</p>}
+      {pinFlow && user?.id && (
+        <PinSettingsFlow userId={user.id} mode={pinFlow}
+          onDone={(msg) => { setPinFlow(null); setPinOn(hasPin(user.id)); setPinNotice(msg); }} />
+      )}
 
       {showDeleteAccount && <DeleteAccountModal onClose={() => setShowDeleteAccount(false)} />}
 

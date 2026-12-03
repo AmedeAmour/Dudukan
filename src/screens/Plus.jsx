@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus as PlusIcon, Trash2, CheckCircle2, Circle, ChevronDown, ChevronUp, ArrowLeft, Repeat, Pencil, Send, LayoutDashboard, Briefcase, Wallet, MessageCircle, X, TrendingUp, AlertTriangle, Award, Home, Sun, Moon, FileDown, Activity, Zap, Calendar, Info, PiggyBank } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
+import { supabase } from '../supabaseClient';
 import { useAuth } from '../context/AuthContext';
 import { analyze, briefing, answer, interpret, planScore, dashboardInsights, QUESTIONS } from '../plus/coach';
 import { fundingPlan, fundingHistory, monthNeed } from '../plus/funding';
@@ -918,7 +919,28 @@ const TITLES = {
   coach: ['Mon coach', 'Posez vos questions'],
 };
 
-const Plus = ({ setActiveTab, initialView = 'home' }) => {
+// Trial or monthly access ending soon: say how many days are left and offer to renew.
+const AccessBanner = ({ onRenew }) => {
+  const [access, setAccess] = useState(null);
+  useEffect(() => { supabase.rpc('plus_access_status').then(({ data }) => setAccess(data || null)); }, []);
+  if (!access || access.lifetime || !access.access_until) return null;
+  const days = Math.ceil((new Date(access.access_until) - new Date()) / 86400000);
+  if (days < 0 || (!access.on_trial && days > 5)) return null;
+  const when = days <= 0 ? "aujourd'hui" : days === 1 ? 'demain' : `dans ${days} jours`;
+  return (
+    <div className="card" style={{ background: 'var(--plus-light)', border: '1.5px solid var(--plus)', display: 'flex', alignItems: 'center', gap: '12px' }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <p style={{ fontSize: '14px', fontWeight: 700, color: 'var(--navy)', marginBottom: '2px' }}>
+          {access.on_trial ? `Essai gratuit : fin ${when}` : `Votre mois Plus se termine ${when}`}
+        </p>
+        <p style={{ fontSize: '12px', color: 'var(--text-light)', lineHeight: 1.4 }}>Continuez pour 500 F CFA par mois. Vos projets restent gardés.</p>
+      </div>
+      <button className="btn-primary" onClick={onRenew} style={{ width: 'auto', padding: '0 14px', height: '38px', fontSize: '13px', background: 'var(--plus)', flexShrink: 0 }}>Continuer</button>
+    </div>
+  );
+};
+
+const Plus = ({ setActiveTab, initialView = 'home', onRenew }) => {
   const finance = useFinance();
   const { user } = useAuth();
   const [view, setViewState] = useState(() => {
@@ -1036,6 +1058,7 @@ const Plus = ({ setActiveTab, initialView = 'home' }) => {
 
         {view === 'home' && (
           <>
+            {onRenew && <AccessBanner onRenew={onRenew} />}
             <BriefingCard facts={facts} onAction={onAction} score={score} />
             {metrics}
             {loading ? <p style={{ color: 'var(--text-light)', fontSize: '14px' }}>Chargement…</p>

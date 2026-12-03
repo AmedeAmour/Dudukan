@@ -8,6 +8,7 @@ import TontineSection from '../components/TontineSection';
 const Savings = () => {
   const { savings, addToSavings, withdrawFromSavings, formatCurrency, allExpenses, allIncome } = useFinance();
   const [showForm, setShowForm] = useState(false);
+  const [historyCount, setHistoryCount] = useState(3);
   const [mode, setMode] = useState('deposit'); // 'deposit' or 'withdraw'
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
@@ -164,7 +165,7 @@ const Savings = () => {
 
         {savingsHistory.length > 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {savingsHistory.map((item) => (
+            {savingsHistory.slice(0, historyCount).map((item) => (
               <div key={item.id} className="card free-savings-history-card" style={{ margin: 0, padding: '16px' }}>
                 <div className="free-savings-history-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -213,6 +214,12 @@ const Savings = () => {
                 </div>
               </div>
             ))}
+            {savingsHistory.length > 3 && (
+              <button type="button" className="btn-secondary"
+                onClick={() => setHistoryCount((c) => (c >= savingsHistory.length ? 3 : c + 10))}>
+                {historyCount >= savingsHistory.length ? 'Voir moins' : `Voir plus (${savingsHistory.length - historyCount} de plus)`}
+              </button>
+            )}
           </div>
         ) : (
           <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-light)' }}>
