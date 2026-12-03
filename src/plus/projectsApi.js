@@ -114,3 +114,13 @@ export const deleteProject = async (project) => {
   const { error } = await supabase.from('projects').delete().eq('id', project.id);
   if (error) throw error;
 };
+
+// The user confirms the project was really carried out: it leaves the list and shows in "Réalisations".
+export const realizeProject = async (userId, project) => {
+  const { error } = await supabase.from('projects').update({ status: 'completed', updated_at: new Date().toISOString() }).eq('id', project.id);
+  if (error) throw error;
+  await logTx(userId, {
+    type: 'completion', title: `Projet réalisé : ${project.name}`, description: `Projet réalisé : ${project.name}`,
+    amount: num(project.current_amount), project_id: project.id, project_name: project.name,
+  });
+};

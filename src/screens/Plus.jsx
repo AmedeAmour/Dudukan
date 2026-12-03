@@ -5,7 +5,7 @@ import { useFinance } from '../context/FinanceContext';
 import { useAuth } from '../context/AuthContext';
 import { analyze, briefing, answer, interpret, planScore, dashboardInsights, QUESTIONS } from '../plus/coach';
 import { fundingPlan, fundingHistory, monthNeed } from '../plus/funding';
-import { loadPlusData, createProject, takeFromProject, deleteProject, updateProject, fundProjects } from '../plus/projectsApi';
+import { loadPlusData, createProject, takeFromProject, deleteProject, updateProject, fundProjects, realizeProject } from '../plus/projectsApi';
 
 const TONE = {
   good: 'var(--emerald)', yes: 'var(--emerald)', warn: 'var(--accent-orange)', careful: 'var(--accent-orange)',
@@ -386,12 +386,13 @@ const ProjectForm = ({ initial, onSave, onCancel, busy, isEdit }) => {
   );
 };
 
-const ProjectCard = ({ p, facts, transactions, onAdd, onTake, onDelete, onEdit, busy }) => {
+const ProjectCard = ({ p, facts, transactions, onAdd, onTake, onDelete, onEdit, onRealize, busy }) => {
   const m = facts.formatCurrency;
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [val, setVal] = useState('');
   const [confirm, setConfirm] = useState(false);
+  const [realizing, setRealizing] = useState(false);
   const recurring = p.raw.is_recurring;
   const typeColor = recurring ? 'var(--accent-pink)' : p.raw.is_complex ? 'var(--accent-blue)' : 'var(--plus)';
   const badge = p.done ? { text: 'Prêt', bg: 'rgba(16, 185, 129, 0.12)', color: 'var(--emerald)' }
@@ -444,6 +445,22 @@ const ProjectCard = ({ p, facts, transactions, onAdd, onTake, onDelete, onEdit, 
           {!recurring && <><strong>{m(p.current)}</strong> mis de côté ({p.progress} %). </>}{status}
         </p>
       </div>
+      {!recurring && p.done && (realizing ? (
+        <div style={{ marginTop: '14px', padding: '12px', borderRadius: '12px', background: 'var(--plus-light)' }}>
+          <p style={{ fontSize: '13px', color: 'var(--text-main)', lineHeight: 1.5, marginBottom: '10px' }}>
+            Vous confirmez avoir réalisé ce projet ? {m(p.current)} seront retirés de votre épargne et le projet passera dans vos réalisations.
+          </p>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button className="btn-primary" disabled={busy} style={{ flex: 1, height: '38px', fontSize: '13px', background: 'var(--plus)' }} onClick={() => onRealize(p)}>Oui, réalisé</button>
+            <button className="btn-secondary" disabled={busy} style={{ flex: 1, height: '38px', fontSize: '13px' }} onClick={() => setRealizing(false)}>Pas encore</button>
+          </div>
+        </div>
+      ) : (
+        <button className="btn-primary" disabled={busy} onClick={() => setRealizing(true)}
+          style={{ marginTop: '14px', height: '40px', fontSize: '13px', background: 'var(--plus)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+          <CheckCircle2 size={16} /> Réaliser
+        </button>
+      ))}
 
       <AnimatePresence>
         {open && (
@@ -570,7 +587,7 @@ const Initials = ({ projects }) => (
   </div>
 );
 
-const HomeSections = ({ facts, score, transactions, busy, onFund }) => {
+const HomeSections = ({ facts, score, transactions, busy, onFund, realized = [] }) => {
   const m = facts.formatCurrency;
   const goals = facts.projects.filter((p) => !p.raw.is_recurring);
   const totalTarget = goals.reduce((a, p) => a + p.target, 0);
@@ -585,6 +602,7 @@ const HomeSections = ({ facts, score, transactions, busy, onFund }) => {
   // Alerts: what needs attention, most serious first.
   const alerts = [];
   facts.projects.filter((p) => p.passed).forEach((p) => alerts.push({ tone: 'danger', icon: Calendar, title: `${p.name} : date dépassée`, text: `Il manquait ${m(p.rest)}. Choisissez une nouvelle date dans Projets pour relancer le calcul.` }));
+  done.forEach((p) => alerts.push({ tone: 'good', icon: CheckCircle2, title: `${p.name} est prêt`, text: 'Objectif atteint. Confirmez sa réalisation dans Projets avec le bouton Réaliser.' }));
   facts.projects.filter((p) => p.late && !p.passed && !p.done).forEach((p) => alerts.push({ tone: 'danger', icon: AlertTriangle, title: `${p.name} prend du retard`, text: `À votre rythme, il ne sera pas prêt à temps. Il faut ${m(p.perMonth)} par mois.` }));
   if (plan.shortfall > 0) alerts.push({ tone: 'warn', icon: Wallet, title: 'Épargne insuffisante ce mois-ci', text: `Vos projets demandent ${m(plan.totalNeed)}, il manque ${m(plan.shortfall)}. Mettez de côté dans Épargne ou repoussez le moins urgent.` });
   facts.projects.filter((p) => !p.done && !p.raw.is_recurring && p.deadline && p.daysToDeadline >= 0 && p.daysToDeadline <= 30 && p.rest > 0)
@@ -703,15 +721,15 @@ const HomeSections = ({ facts, score, transactions, busy, onFund }) => {
       )}
 
       {/* Réalisations */}
-      {done.length > 0 && (
+      {realized.length > 0 && (
         <>
           <SectionTitle icon={CheckCircle2} color="var(--plus)">Réalisations</SectionTitle>
-          {done.slice(0, 5).map((p) => (
+          {realized.slice(0, 5).map((r) => ({ id: r.id, name: r.name, target: Number(r.target_amount) || 0 })).map((p) => (
             <div key={p.id} className="card" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '14px' }}>
               <IconBox icon={CheckCircle2} color="var(--plus)" bg="var(--plus-light)" />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <h4 style={{ fontSize: '14px', marginBottom: '2px' }}>{p.name}</h4>
-                <p style={{ fontSize: '12px', color: 'var(--text-light)' }}>Objectif atteint · {m(p.target)}</p>
+                <p style={{ fontSize: '12px', color: 'var(--text-light)' }}>Réalisé · {m(p.target)}</p>
               </div>
             </div>
           ))}
@@ -935,9 +953,12 @@ const Plus = ({ setActiveTab, initialView = 'home' }) => {
   const facts = useMemo(() => analyze({
     allExpenses: finance.allExpenses, monthExpenses: finance.expenses, allIncome: finance.allIncome, categories: finance.categories, totalIncome: finance.totalIncome, totalExpenses: finance.totalExpenses,
     savings: finance.savings, debts: finance.debts, tontines: finance.tontines, loans: finance.loans, activityDays: finance.activityDays,
-    projects: data.projects, transactions: data.transactions, formatCurrency: finance.formatCurrency,
+    projects: data.projects.filter((p) => p.status !== 'completed'), transactions: data.transactions, formatCurrency: finance.formatCurrency,
     firstName: user?.user_metadata?.full_name?.split(' ')[0] || '',
   }), [finance, data, user]);
+  // Projects the user confirmed as done: out of the project list, shown only in "Réalisations".
+  const realized = useMemo(() => data.projects.filter((p) => p.status === 'completed')
+    .sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at)), [data.projects]);
   const m = finance.formatCurrency;
   const score = useMemo(() => planScore(facts), [facts]);
 
@@ -965,7 +986,12 @@ const Plus = ({ setActiveTab, initialView = 'home' }) => {
       onAdd={(proj, v) => fund([{ project: proj, amount: v }], 'manual')}
       onTake={(proj, v) => run(() => takeFromProject(user.id, proj.raw, v), `${m(v)} retirés de « ${proj.name} ».`)}
       onEdit={(proj, changes) => run(() => updateProject(user.id, proj.raw, changes), 'Projet modifié.')}
-      onDelete={(proj) => run(() => deleteProject(proj.raw), 'Projet supprimé.')} />
+      onDelete={(proj) => run(() => deleteProject(proj.raw), 'Projet supprimé.')}
+      onRealize={(proj) => run(async () => {
+        await realizeProject(user.id, proj.raw);
+        // The money was really spent: it leaves the savings.
+        finance.setSavings(Math.max(0, (Number(finance.savings) || 0) - proj.current));
+      }, `« ${proj.name} » est réalisé. Bravo !`)} />
   ));
 
   const metrics = (
@@ -1018,7 +1044,7 @@ const Plus = ({ setActiveTab, initialView = 'home' }) => {
                   <p style={{ fontSize: '14px', color: 'var(--text-main)', lineHeight: 1.5, marginBottom: '12px' }}>Moto, terrain, construction, loyer : créez votre premier projet. Je calcule combien y mettre chaque mois et je vous préviens s’il prend du retard.</p>
                   <button className="btn-primary" style={{ background: 'var(--plus)' }} onClick={() => setView('add')}>Créer un projet</button>
                 </div>
-              ) : <HomeSections facts={facts} score={score} transactions={data.transactions} busy={busy} onFund={fund} />}
+              ) : <HomeSections facts={facts} score={score} transactions={data.transactions} busy={busy} onFund={fund} realized={realized} />}
           </>
         )}
 

@@ -185,7 +185,7 @@ export default async function handler(req, res) {
       const userIds = [...new Set(subs.map(s => s.user_id))];
       const { data: rows } = await supabase.from('user_data').select('id, data').in('id', userIds);
       const dataByUser = new Map((rows || []).map(r => [r.id, r.data]));
-      const { data: projectRows } = await supabase.from('projects').select('user_id, name, target_amount, current_amount, deadline, is_recurring').in('user_id', userIds);
+      const { data: projectRows } = await supabase.from('projects').select('user_id, name, target_amount, current_amount, deadline, is_recurring').in('user_id', userIds).neq('status', 'completed');
       const projectsByUser = new Map();
       (projectRows || []).forEach(p => { if (!projectsByUser.has(p.user_id)) projectsByUser.set(p.user_id, []); projectsByUser.get(p.user_id).push(p); });
 
