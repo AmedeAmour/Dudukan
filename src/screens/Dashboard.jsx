@@ -12,6 +12,7 @@ import InstallPWA from '../components/InstallPWA';
 import TransactionEditModal from '../components/TransactionEditModal';
 import PaydayPlan from '../components/PaydayPlan';
 import ShopShortcut from '../components/ShopShortcut';
+import GroceriesShortcut from '../components/GroceriesShortcut';
 import FamilyShortcut from '../components/FamilyShortcut';
 import TodayCard from '../components/TodayCard';
 import CoachCard from '../components/CoachCard';
@@ -117,6 +118,7 @@ const Dashboard = ({ setActiveTab, hasPlus = false }) => {
       </header>
 
       <TodayCard onAdd={() => setActiveTab('expenses')} />
+      <GroceriesShortcut onOpen={() => setActiveTab('groceries')} />
       <PaydayPlan />
 
       {/* Main Balance Card */}

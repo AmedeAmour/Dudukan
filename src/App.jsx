@@ -10,6 +10,7 @@ import Savings from './screens/Savings';
 import Shop from './screens/Shop';
 import Family from './screens/Family';
 import Onboarding from './screens/Onboarding';
+import Groceries from './screens/Groceries';
 import Settings from './screens/Settings';
 import Auth from './screens/Auth';
 const Admin = lazy(() => import('./screens/Admin'));
@@ -64,7 +65,7 @@ const MainAppContent = () => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('action') === 'add') return 'expenses';
     const tab = params.get('tab');
-    if (['budget', 'expenses', 'debts', 'savings', 'plus', 'shop', 'family'].includes(tab)) return tab;
+    if (['budget', 'expenses', 'debts', 'savings', 'plus', 'shop', 'family', 'groceries'].includes(tab)) return tab;
     // Stay on Plus after a reload: only the user leaves it.
     return localStorage.getItem('dudukan_active_tab') === 'plus' ? 'plus' : 'dashboard';
   });
@@ -246,6 +247,7 @@ const MainAppContent = () => {
       case 'debts': return <Debts />;
       case 'savings': return <Savings />;
       case 'shop': return <Shop onBack={() => setActiveTab('dashboard')} />;
+      case 'groceries': return <Groceries onBack={() => setActiveTab('dashboard')} />;
       case 'family': return <Family onBack={() => setActiveTab('dashboard')} />;
       case 'settings': return <Settings onSwitchToPremium={() => setActiveTab('plus')} onOpenShop={() => setActiveTab('shop')} onOpenFamily={() => setActiveTab('family')} />;
       default: return <Dashboard setActiveTab={setActiveTab} hasPlus={plusAccess} />;
