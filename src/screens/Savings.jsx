@@ -147,7 +147,7 @@ const Savings = () => {
           <div>
             <p style={{ fontSize: '14px', color: 'var(--navy)', fontWeight: '600', marginBottom: '4px' }}>Objectif Conseillé</p>
             <p style={{ fontSize: '13px', color: 'var(--navy)', opacity: 0.8, lineHeight: '1.4' }}>
-              Essayez de mettre de côté au moins 10% de votre salaire chaque mois avant de commencer vos dépenses.
+              Essayez de mettre de côté au moins 10% de vos revenus (salaire ou rentrées) dès qu'ils arrivent avant de commencer vos dépenses.
             </p>
           </div>
         </div>

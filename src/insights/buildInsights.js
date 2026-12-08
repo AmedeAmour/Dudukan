@@ -37,7 +37,7 @@ export function buildInsights({
 
   if (totalIncome === 0 && totalExpenses === 0 && expenses.length === 0) {
     return [{ id: 'welcome', tone: 'info', priority: 100,
-      text: 'Notez votre salaire et vos premières dépenses : vos conseils seront calculés à partir de vos propres chiffres.',
+      text: 'Notez vos revenus (salaire ou rentrées) et vos premières dépenses : vos conseils seront calculés à partir de vos propres chiffres.',
       action: { label: 'Ajouter une opération', tab: 'expenses' } }];
   }
 

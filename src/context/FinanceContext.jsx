@@ -40,6 +40,8 @@ export const FinanceProvider = ({ children }) => {
   const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
   const [savings, setSavings] = useState(0);
   const [onboarded, setOnboarded] = useState(false);
+  // 'salarie' | 'independant' | null (older accounts: null = behave as before)
+  const [profileType, setProfileType] = useState(null);
   const [periodStart, setPeriodStart] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1).toISOString();
@@ -114,6 +116,11 @@ export const FinanceProvider = ({ children }) => {
     setOnboarded(value);
   }, [markUserEdited]);
 
+  const setProfileTypeTracked = useCallback((value) => {
+    markUserEdited();
+    setProfileType(value);
+  }, [markUserEdited]);
+
   const setNotificationScheduleTracked = useCallback((value) => {
     markUserEdited();
     setNotificationSchedule(value);
@@ -150,6 +157,7 @@ export const FinanceProvider = ({ children }) => {
     if (data.currency) setCurrency(data.currency);
     if (data.savings !== undefined) setSavings(data.savings);
     if (data.onboarded !== undefined) setOnboarded(data.onboarded);
+    if (data.profileType !== undefined) setProfileType(data.profileType);
     if (data.periodStart) setPeriodStart(data.periodStart);
     if (data.lastActivity) setLastActivity(data.lastActivity);
     if (data.notificationSchedule) setNotificationSchedule(data.notificationSchedule);
@@ -176,6 +184,7 @@ export const FinanceProvider = ({ children }) => {
     setCurrency(DEFAULT_CURRENCY);
     setSavings(0);
     setOnboarded(false);
+    setProfileType(null);
     setPeriodStart(new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString());
     setNotificationSchedule(DEFAULT_SCHEDULE);
     setLastNotifiedDate(null);
@@ -269,12 +278,12 @@ export const FinanceProvider = ({ children }) => {
   useEffect(() => {
     if (!user || !isInitialized || dataLoadError || loadSource === 'load_failed') return;
     if (!hasUserEditedRef.current) return;
-    const dataToSave = { salary, nextMonthSalary, extraIncome, expenses, debts, categories, onboarded, periodStart, currency, savings, lastActivity, notificationSchedule, lastNotifiedDate, activityDays, loans, tontines, goals, shop };
+    const dataToSave = { salary, nextMonthSalary, extraIncome, expenses, debts, categories, onboarded, profileType, periodStart, currency, savings, lastActivity, notificationSchedule, lastNotifiedDate, activityDays, loans, tontines, goals, shop };
     if (loadSource === 'new_user' && isEmptyFinancialData(dataToSave)) return;
     localStorage.setItem(storageKey, JSON.stringify(dataToSave));
     const timeoutId = setTimeout(() => syncWithCloud(dataToSave), 2000);
     return () => clearTimeout(timeoutId);
-  }, [isInitialized, dataLoadError, loadSource, user, salary, nextMonthSalary, extraIncome, expenses, debts, categories, onboarded, periodStart, currency, savings, lastActivity, notificationSchedule, lastNotifiedDate, activityDays, loans, tontines, goals, shop]);
+  }, [isInitialized, dataLoadError, loadSource, user, salary, nextMonthSalary, extraIncome, expenses, debts, categories, onboarded, profileType, periodStart, currency, savings, lastActivity, notificationSchedule, lastNotifiedDate, activityDays, loans, tontines, goals, shop]);
 
   // Back online: merge what was done offline with what the server holds, then send it.
   // Lists are merged item by item (nothing added on either side is lost); for the rest, the most recent side wins.
@@ -626,7 +635,7 @@ export const FinanceProvider = ({ children }) => {
       extraIncome: currentMonthIncome, allIncome: extraIncome, addIncome, periodStart, 
       expenses: currentMonthExpenses, allExpenses: expenses, addExpense, updateTransaction, deleteTransaction,
       allTransactions: [...expenses.map(e => ({ ...e, type: 'expense' })), ...extraIncome.map(i => ({ ...i, type: 'income' }))].sort((a, b) => new Date(b.date) - new Date(a.date)),
-      debts, addDebt, updateDebt, categories, setCategories: setCategoriesTracked, onboarded, setOnboarded: setOnboardedTracked,
+      debts, addDebt, updateDebt, categories, setCategories: setCategoriesTracked, onboarded, setOnboarded: setOnboardedTracked, profileType, setProfileType: setProfileTypeTracked,
       totalIncome: totalIncomeValue, totalExpenses: totalExpensesValue, balance: balanceValue,
       getCategorySpent, getCategoryBudget,
       daysRemaining: Math.max(1, new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() - new Date().getDate() + 1),
